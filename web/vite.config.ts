@@ -9,9 +9,8 @@ export default defineConfig({
     // Keep bundle small for embedding
     rollupOptions: {
       output: {
-        manualChunks: {
-          recharts: ['recharts'],
-        },
+        // Rolldown (vite 8) only accepts the function form
+        manualChunks: (id) => (id.includes('node_modules/recharts/') ? 'recharts' : undefined),
       },
     },
   },
