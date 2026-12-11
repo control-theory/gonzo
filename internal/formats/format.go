@@ -401,6 +401,17 @@ func (p *Parser) ParseTimestamp(value interface{}, format string) (time.Time, er
 
 	switch format {
 	case "", "auto":
+		// JSON numbers arrive as float64, and "%v" renders an epoch like
+		// 1765400000 as "1.7654e+09", which no layout or integer parse
+		// accepts, so detect the epoch unit from the number itself.
+		switch v := value.(type) {
+		case float64:
+			return unixAuto(v), nil
+		case int64:
+			return unixAuto(float64(v)), nil
+		case int:
+			return unixAuto(float64(v)), nil
+		}
 		// Try to auto-detect format
 		return parseTimestampAuto(valueStr)
 	// Protect against numbers or strings for unix, unix_ms and unix_ns types
@@ -453,17 +464,39 @@ func parseTimestampAuto(str string) (time.Time, error) {
 
 	// Try Unix timestamp
 	if i, err := strconv.ParseInt(str, 10, 64); err == nil {
-		// Determine if it's seconds, milliseconds, or nanoseconds
+		// Determine if it's seconds, milliseconds, microseconds or nanoseconds
 		if i < 1e10 { // Likely seconds
 			return time.Unix(i, 0), nil
 		} else if i < 1e13 { // Likely milliseconds
 			return time.Unix(i/1000, (i%1000)*1e6), nil
+		} else if i < 1e16 { // Likely microseconds
+			return time.Unix(i/1e6, (i%1e6)*1e3), nil
 		} else { // Likely nanoseconds
 			return time.Unix(0, i), nil
 		}
 	}
 
+	// Fractional epoch seconds, e.g. "1765400000.25"
+	if f, err := strconv.ParseFloat(str, 64); err == nil {
+		return unixAuto(f), nil
+	}
+
 	return time.Time{}, fmt.Errorf("unable to parse timestamp: %s", str)
+}
+
+// unixAuto converts a numeric epoch to a time, picking the unit from its
+// magnitude the same way parseTimestampAuto does for integer strings.
+func unixAuto(v float64) time.Time {
+	switch {
+	case v < 1e10: // seconds, possibly fractional
+		return time.Unix(0, int64(v*1e9))
+	case v < 1e13: // milliseconds
+		return time.Unix(0, int64(v*1e6))
+	case v < 1e16: // microseconds
+		return time.Unix(0, int64(v*1e3))
+	default: // nanoseconds
+		return time.Unix(0, int64(v))
+	}
 }
 
 // extractJSONField extracts a field from JSON using a simple path with array support
