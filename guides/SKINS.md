@@ -15,7 +15,7 @@ Gonzo supports customizable color schemes (skins) that allow you to personalize 
 
 ## Quick Start
 
-Be sure you download and place in the Gonzo config directory so Gonzo can find them.
+The skins listed below are built into Gonzo, so no download is needed. A skin file with the same name in `~/.config/gonzo/skins/` takes precedence over the built-in one.
 
 ```bash
 # Use a built-in skin
@@ -77,7 +77,7 @@ update-interval: 2s
 
 ## Getting Example Skins
 
-The example skins are available in the [Gonzo repository](https://github.com/control-theory/gonzo) under the `skins/` directory.
+The built-in skins are also available in the [Gonzo repository](https://github.com/control-theory/gonzo) under the `skins/` directory. Copy one into `~/.config/gonzo/skins/` if you want to use it as a starting point for your own.
 
 ### Method 1: Download Individual Skins
 ```bash
