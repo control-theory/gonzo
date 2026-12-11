@@ -181,15 +181,18 @@ func (p *Parser) normalizeDecimalSeparator(timestamp, layout string) string {
 
 // parseUnixTimestamp handles Unix timestamps in various scales
 func (p *Parser) parseUnixTimestamp(unixTime float64) time.Time {
-	// Determine the scale based on the magnitude
-	if unixTime > 1e15 { // Nanoseconds (> year 2001 in nanoseconds)
+	// Determine the scale based on the magnitude. Each cut-off sits well past
+	// any date a log line can carry in the smaller unit (1e11 seconds is the
+	// year 5138), so present-day values land in the right bucket: seconds are
+	// ~1.7e9, milliseconds ~1.7e12, microseconds ~1.7e15, nanoseconds ~1.7e18.
+	if unixTime > 1e17 { // Nanoseconds
 		return time.Unix(0, int64(unixTime))
-	} else if unixTime > 1e12 { // Microseconds (> year 2001 in microseconds)
+	} else if unixTime > 1e14 { // Microseconds
 		return time.Unix(0, int64(unixTime*1e3))
-	} else if unixTime > 1e9 { // Milliseconds (> year 2001 in milliseconds)
+	} else if unixTime > 1e11 { // Milliseconds
 		return time.Unix(0, int64(unixTime*1e6))
-	} else { // Seconds
-		return time.Unix(int64(unixTime), 0)
+	} else { // Seconds, keeping any fractional part (e.g. zap's "ts")
+		return time.Unix(0, int64(unixTime*1e9))
 	}
 }
 
