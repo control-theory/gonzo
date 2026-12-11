@@ -262,8 +262,15 @@ func (m *DashboardModel) styleColumnValue(value string, colKey string, entry Log
 	return baseStyle.Render(value)
 }
 
+// singleLineReplacer flattens line breaks and tabs so a value fits on one log row
+var singleLineReplacer = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ")
+
 // getColumnValue extracts the value for a column from a log entry
 func (m *DashboardModel) getColumnValue(entry LogEntry, key string) string {
+	return singleLineReplacer.Replace(m.rawColumnValue(entry, key))
+}
+
+func (m *DashboardModel) rawColumnValue(entry LogEntry, key string) string {
 	switch key {
 	case "timestamp":
 		return m.getDisplayTimestamp(entry).Format("15:04:05")
