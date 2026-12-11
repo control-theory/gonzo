@@ -900,7 +900,7 @@ Gonzo supports beautiful, customizable color schemes to match your terminal envi
 
 ### Using Built-in Themes
 
-Be sure you download and place in the Gonzo config directory so Gonzo can find them.
+These themes are built into Gonzo. A skin file with the same name in `~/.config/gonzo/skins/` overrides the built-in one.
 
 ```bash
 # Use a dark theme
