@@ -69,6 +69,14 @@ func NewParser() *Parser {
 			"2006-01-02T15:04:05.000000-07:00",
 			"2006-01-02T15:04:05-07:00",
 
+			// Offsets written without a colon (ISO 8601 basic, e.g. "+0530"),
+			// and offsets right after a space-separated time (e.g. PostgreSQL's
+			// "2006-01-02 15:04:05+05:30"); timestampRegex captures both.
+			// Fractional seconds are accepted after the seconds field as is.
+			"2006-01-02T15:04:05Z0700",
+			"2006-01-02 15:04:05Z07:00",
+			"2006-01-02 15:04:05Z0700",
+
 			// Syslog format (month name)
 			"Jan 02 15:04:05.000000",
 			"Jan 02 15:04:05.000",
