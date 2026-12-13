@@ -3,6 +3,7 @@ package formats
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -406,11 +407,21 @@ func (p *Parser) ParseTimestamp(value interface{}, format string) (time.Time, er
 		// accepts, so detect the epoch unit from the number itself.
 		switch v := value.(type) {
 		case float64:
-			return unixAuto(v), nil
-		case int64:
-			return unixAuto(float64(v)), nil
+			return unixAuto(v)
+		case float32:
+			return unixAuto(float64(v))
 		case int:
-			return unixAuto(float64(v)), nil
+			return parseTimestampAuto(strconv.FormatInt(int64(v), 10))
+		case int32:
+			return parseTimestampAuto(strconv.FormatInt(int64(v), 10))
+		case int64:
+			return parseTimestampAuto(strconv.FormatInt(v, 10))
+		case uint32:
+			return parseTimestampAuto(strconv.FormatUint(uint64(v), 10))
+		case uint64:
+			return parseTimestampAuto(strconv.FormatUint(v, 10))
+		case json.Number:
+			return parseTimestampAuto(v.String())
 		}
 		// Try to auto-detect format
 		return parseTimestampAuto(valueStr)
@@ -432,7 +443,7 @@ func (p *Parser) ParseTimestamp(value interface{}, format string) (time.Time, er
 		if err != nil {
 			return time.Time{}, err
 		}
-		return time.Unix(0, ns), nil	
+		return time.Unix(0, ns), nil
 	case "rfc3339":
 		return time.Parse(time.RFC3339, valueStr)
 	default:
@@ -476,27 +487,41 @@ func parseTimestampAuto(str string) (time.Time, error) {
 		}
 	}
 
-	// Fractional epoch seconds, e.g. "1765400000.25"
-	if f, err := strconv.ParseFloat(str, 64); err == nil {
-		return unixAuto(f), nil
+	// Fractional epoch seconds, e.g. "1765400000.25". ParseFloat also takes
+	// hex floats, which are not epochs.
+	if !strings.ContainsAny(str, "xX") {
+		if f, err := strconv.ParseFloat(str, 64); err == nil {
+			return unixAuto(f)
+		}
 	}
 
 	return time.Time{}, fmt.Errorf("unable to parse timestamp: %s", str)
 }
 
 // unixAuto converts a numeric epoch to a time, picking the unit from its
-// magnitude the same way parseTimestampAuto does for integer strings.
-func unixAuto(v float64) time.Time {
+// magnitude the same way parseTimestampAuto does for integer strings. It
+// splits the value into whole seconds and nanoseconds rather than scaling it
+// all to nanoseconds, which would overflow int64 near the top of each bucket.
+func unixAuto(v float64) (time.Time, error) {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return time.Time{}, fmt.Errorf("unable to parse timestamp: %v", v)
+	}
+	var secs float64
 	switch {
 	case v < 1e10: // seconds, possibly fractional
-		return time.Unix(0, int64(v*1e9))
+		secs = v
 	case v < 1e13: // milliseconds
-		return time.Unix(0, int64(v*1e6))
+		secs = v / 1e3
 	case v < 1e16: // microseconds
-		return time.Unix(0, int64(v*1e3))
+		secs = v / 1e6
 	default: // nanoseconds
-		return time.Unix(0, int64(v))
+		secs = v / 1e9
 	}
+	sec, frac := math.Modf(secs)
+	if sec >= math.MaxInt64 || sec < math.MinInt64 {
+		return time.Time{}, fmt.Errorf("unable to parse timestamp: %v out of range", v)
+	}
+	return time.Unix(int64(sec), int64(math.Round(frac*1e9))), nil
 }
 
 // extractJSONField extracts a field from JSON using a simple path with array support
