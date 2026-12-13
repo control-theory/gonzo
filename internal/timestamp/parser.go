@@ -1,6 +1,7 @@
 package timestamp
 
 import (
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -193,15 +194,21 @@ func (p *Parser) parseUnixTimestamp(unixTime float64) time.Time {
 	// any date a log line can carry in the smaller unit (1e11 seconds is the
 	// year 5138), so present-day values land in the right bucket: seconds are
 	// ~1.7e9, milliseconds ~1.7e12, microseconds ~1.7e15, nanoseconds ~1.7e18.
+	var seconds float64
 	if unixTime > 1e17 { // Nanoseconds
-		return time.Unix(0, int64(unixTime))
+		seconds = unixTime / 1e9
 	} else if unixTime > 1e14 { // Microseconds
-		return time.Unix(0, int64(unixTime*1e3))
+		seconds = unixTime / 1e6
 	} else if unixTime > 1e11 { // Milliseconds
-		return time.Unix(0, int64(unixTime*1e6))
+		seconds = unixTime / 1e3
 	} else { // Seconds, keeping any fractional part (e.g. zap's "ts")
-		return time.Unix(0, int64(unixTime*1e9))
+		seconds = unixTime
 	}
+	// Split into whole seconds and nanoseconds instead of scaling everything to
+	// nanoseconds: int64 nanoseconds overflow above ~9.22e9 seconds (year 2262),
+	// which is inside the seconds bucket and near the top of the others.
+	sec, frac := math.Modf(seconds)
+	return time.Unix(int64(sec), int64(math.Round(frac*1e9)))
 }
 
 // ExtractLogMessage extracts the log message from a full log line by removing timestamp and severity
