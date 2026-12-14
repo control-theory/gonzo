@@ -2,6 +2,7 @@ package filereader
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,6 +84,117 @@ func TestFollowStopWhileOutputIsFull(t *testing.T) {
 	if _, err := watchedFile.Stat(); !errors.Is(err, os.ErrClosed) {
 		t.Fatalf("followed file stat error = %v, want closed file", err)
 	}
+}
+
+// followedFile returns a reader following a file holding "initial\n", in the
+// state setupFileWatcher leaves it, and a function that appends to the file
+// and delivers the write event synchronously.
+func followedFile(t *testing.T) (reader *FileReader, path string, write func(string)) {
+	t.Helper()
+	path = filepath.Join(t.TempDir(), "test.log")
+	if err := os.WriteFile(path, []byte("initial\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := New([]string{path}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(reader.Stop)
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = file.Close() })
+	size, err := file.Seek(0, io.SeekEnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader.fileStates[path] = &fileState{file: file, size: size}
+
+	write = func(text string) {
+		t.Helper()
+		out, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, writeErr := out.WriteString(text)
+		if err := errors.Join(writeErr, out.Close()); err != nil {
+			t.Fatal(err)
+		}
+		reader.handleFileWrite(path)
+	}
+	return reader, path, write
+}
+
+// wantLines fails unless exactly these lines are waiting on the reader
+func wantLines(t *testing.T, reader *FileReader, want ...string) {
+	t.Helper()
+	if got := len(reader.lineChan); got != len(want) {
+		t.Fatalf("%d lines delivered, want %d", got, len(want))
+	}
+	for i, w := range want {
+		if got := <-reader.lineChan; got != w {
+			t.Fatalf("line %d = %.40q (%d bytes), want %.40q (%d bytes)", i, got, len(got), w, len(w))
+		}
+	}
+}
+
+// An application can flush half a line before the rest; the follower must
+// deliver it as one line once the newline arrives, not as two fragments.
+func TestFollowJoinsLineFlushedInTwoWrites(t *testing.T) {
+	reader, _, write := followedFile(t)
+
+	write("2026-12-14 ERROR failed to ")
+	wantLines(t, reader)
+	write("connect\r\nwhole\nhalf")
+	wantLines(t, reader, "2026-12-14 ERROR failed to connect", "whole")
+	write(" done\n")
+	wantLines(t, reader, "half done")
+}
+
+// A line longer than the 1 MB buffer is delivered in 1 MB pieces and the
+// follower carries on with the lines after it.
+func TestFollowSplitsOverlongLine(t *testing.T) {
+	const mb = 1024 * 1024
+	reader, _, write := followedFile(t)
+
+	write(strings.Repeat("x", 2*mb+10) + "\nnext\n")
+	wantLines(t, reader, strings.Repeat("x", mb), strings.Repeat("x", mb), strings.Repeat("x", 10), "next")
+}
+
+// A writer that never sends a newline, in pieces far smaller than the buffer,
+// must not make the follower hold more than 1 MB.
+func TestFollowCapsLineWithoutNewline(t *testing.T) {
+	const mb = 1024 * 1024
+	reader, path, write := followedFile(t)
+
+	piece := strings.Repeat("x", 32*1024)
+	for range 31 {
+		write(piece)
+	}
+	wantLines(t, reader)
+	write(piece)
+	wantLines(t, reader, strings.Repeat("x", mb))
+	if got, want := reader.fileStates[path].size, int64(len("initial\n")+mb); got != want {
+		t.Fatalf("offset = %d, want %d", got, want)
+	}
+	write(piece + "\nnext\n")
+	wantLines(t, reader, piece, "next")
+}
+
+// Truncation drops the unfinished line of the old content and starts over
+func TestFollowTruncatedFileWithUnfinishedLine(t *testing.T) {
+	reader, path, write := followedFile(t)
+
+	write("a\nunfinished")
+	wantLines(t, reader, "a")
+	if err := os.WriteFile(path, []byte("new\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reader.handleFileWrite(path) // reopens
+	t.Cleanup(func() { _ = reader.fileStates[path].file.Close() })
+	write("more\n")
+	wantLines(t, reader, "new", "more")
 }
 
 // Helpers

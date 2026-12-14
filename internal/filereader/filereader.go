@@ -298,6 +298,20 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 	buf := make([]byte, maxScanTokenSize)
 	scanner.Buffer(buf, maxScanTokenSize)
 
+	// Only newline-terminated lines are tokens: a line the writer has not
+	// finished yet stays in the file and is re-read on the next event. A line
+	// that fills the buffer is emitted in maxScanTokenSize pieces so that the
+	// follower cannot stall on it.
+	var consumed int64
+	scanner.Split(func(data []byte, _ bool) (int, []byte, error) {
+		advance, token, err := bufio.ScanLines(data, false)
+		if advance == 0 && len(data) >= maxScanTokenSize {
+			advance, token = len(data), data
+		}
+		consumed += int64(advance)
+		return advance, token, err
+	})
+
 	// Read new lines
 	for scanner.Scan() {
 		select {
@@ -307,10 +321,10 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 		}
 	}
 
-	// Update file state
+	// Update file state: rewind to the end of the last complete line
 	fr.mu.Lock()
 	if state.file != nil {
-		if pos, err := state.file.Seek(0, io.SeekCurrent); err == nil {
+		if pos, err := state.file.Seek(state.size+consumed, io.SeekStart); err == nil {
 			state.size = pos
 		}
 		state.modified = info.ModTime()
