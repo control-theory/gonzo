@@ -85,6 +85,67 @@ func TestFollowStopWhileOutputIsFull(t *testing.T) {
 	}
 }
 
+// An application can flush half a line before the rest; the follower must
+// deliver it as one line once the newline arrives, not as two fragments.
+func TestFollowJoinsLineFlushedInTwoWrites(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.log")
+	if err := os.WriteFile(path, []byte("initial\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	reader, err := New([]string{path}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(reader.Stop)
+	lines := reader.Start()
+	nextLine := func() string {
+		t.Helper()
+		select {
+		case line := <-lines:
+			return line
+		case <-time.After(3 * time.Second):
+			t.Fatal("line was not delivered")
+			return ""
+		}
+	}
+	if line := nextLine(); line != "initial" {
+		t.Fatalf("initial line = %q, want initial", line)
+	}
+
+	waitFor(t, "file watch to be registered", func() bool {
+		reader.mu.Lock()
+		defer reader.mu.Unlock()
+		watcher := reader.watchers[path]
+		return watcher != nil && len(watcher.WatchList()) > 0
+	})
+
+	appendText := func(text string) {
+		t.Helper()
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, writeErr := file.WriteString(text)
+		if err := errors.Join(writeErr, file.Close()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const firstHalf = "2026-12-14 ERROR failed to "
+	appendText(firstHalf)
+	// The follower has consumed the first half once its offset moves past it
+	waitFor(t, "first half to be read", func() bool {
+		reader.mu.Lock()
+		defer reader.mu.Unlock()
+		return reader.fileStates[path].size == int64(len("initial\n")+len(firstHalf))
+	})
+	appendText("connect\r\n")
+
+	if line := nextLine(); line != "2026-12-14 ERROR failed to connect" {
+		t.Fatalf("line = %q, want the two writes joined", line)
+	}
+}
+
 // Helpers
 
 func waitFor(t *testing.T, description string, ready func() bool) {

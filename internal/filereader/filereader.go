@@ -2,6 +2,7 @@ package filereader
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -33,6 +34,10 @@ type fileState struct {
 	file     *os.File
 	size     int64
 	modified time.Time
+	// pending holds the unterminated tail of the last read: a writer can flush
+	// part of a line before the rest, and emitting the tail would split one
+	// log line in two
+	pending []byte
 }
 
 // New creates a new FileReader with the given file paths and options
@@ -290,21 +295,29 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 		return
 	}
 
-	// Create a fresh scanner each time — bufio.Scanner caches EOF internally
-	// and once it returns false, subsequent Scan() calls always return false
-	// even if new data has been appended to the underlying file.
-	scanner := bufio.NewScanner(state.file)
-	const maxScanTokenSize = 1024 * 1024 // 1MB
-	buf := make([]byte, maxScanTokenSize)
-	scanner.Buffer(buf, maxScanTokenSize)
+	data, err := io.ReadAll(state.file)
+	if err != nil {
+		log.Printf("Error reading %s: %v", filePath, err)
+	}
+	data = append(state.pending, data...)
+	state.pending = nil
 
-	// Read new lines
-	for scanner.Scan() {
+	// Emit complete lines only; the tail waits for its newline
+	for {
+		end := bytes.IndexByte(data, '\n')
+		if end < 0 {
+			break
+		}
+		line := string(bytes.TrimSuffix(data[:end], []byte("\r")))
+		data = data[end+1:]
 		select {
 		case <-fr.ctx.Done():
 			return
-		case fr.lineChan <- scanner.Text():
+		case fr.lineChan <- line:
 		}
+	}
+	if len(data) > 0 {
+		state.pending = append([]byte(nil), data...)
 	}
 
 	// Update file state
@@ -343,6 +356,7 @@ func (fr *FileReader) reopenFile(filePath string) {
 	// Update state
 	state.file = file
 	state.size = 0
+	state.pending = nil
 
 	log.Printf("Reopened file %s (likely rotated)", filePath)
 }
