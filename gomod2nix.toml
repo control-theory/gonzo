@@ -22,24 +22,24 @@ schema = 3
     hash = 'sha256-NiBX8EfOvLXNiK3pJaZX4N73YgfzdrzRXdiBFe3X3sE='
 
   [mod.'github.com/charmbracelet/bubbles']
-    version = 'v1.0.0'
-    hash = 'sha256-Vz9QgctlzJqggPwfi48Lbn38ZJXu3Y71byp5uuuzUvU='
+    version = 'v1.0.1'
+    hash = 'sha256-yrR32Sklp/35cqzPvmqQweu6xq94zhRxCbfgqP6PjYM='
 
   [mod.'github.com/charmbracelet/bubbletea']
-    version = 'v1.3.10'
-    hash = 'sha256-7wr85TLszu1CHNEMv+o4w+r24Z0xdzCgecPv+ZtRX/A='
+    version = 'v1.3.11'
+    hash = 'sha256-ifK4TCpEyVv9lqwHt6pTkY0D035qJo4Hfz5e1ojtGwA='
 
   [mod.'github.com/charmbracelet/colorprofile']
     version = 'v0.4.1'
     hash = 'sha256-d/NjM/ybG+bGRRRMMcjbPCFGFS5noZRMaL05Ix5r/II='
 
   [mod.'github.com/charmbracelet/glamour']
-    version = 'v1.0.0'
-    hash = 'sha256-1sGgVA3QXJ2P5c/DNMb7R0HFG1X5vz9nmDhLrzKdgMw='
+    version = 'v1.0.1'
+    hash = 'sha256-+bbWFiyhz2fUzrvejDsEkl4IPOGg+WoyzXSWGGtaKM8='
 
   [mod.'github.com/charmbracelet/lipgloss']
-    version = 'v1.1.1-0.20250404203927-76690c660834'
-    hash = 'sha256-CwS1AyoRsPOFA4SrC0CTtwLnbg57FmmSW/mvVQUFYcc='
+    version = 'v1.1.1'
+    hash = 'sha256-5DxLc8vWXt3iTI8RCfczzm8E2YPlSrzZGnH8T4n87TM='
 
   [mod.'github.com/charmbracelet/x/ansi']
     version = 'v0.11.6'
@@ -314,8 +314,8 @@ schema = 3
     hash = 'sha256-ygho+GU5kE7vPMx+dZYyNfCaeMjNxj66XmrcVf3afFE='
 
   [mod.'golang.org/x/net']
-    version = 'v0.59.0'
-    hash = 'sha256-EGnbU9mIAvXqx4vEIWJDt+lZgs/YsUngAFJwmFSc5Tc='
+    version = 'v0.60.0'
+    hash = 'sha256-Xxed9Zp1f2+e8Gsrz8OQ4hI/Xo8+2RfwaV3+aaykvro='
 
   [mod.'golang.org/x/oauth2']
     version = 'v0.36.0'
@@ -346,8 +346,8 @@ schema = 3
     hash = 'sha256-qBJJ3Go2HqyEE+jp6FMafhXbMBbA/PIXvbdROnLPAYA='
 
   [mod.'google.golang.org/grpc']
-    version = 'v1.84.0'
-    hash = 'sha256-gUDleBLGxwuzhA0emDRNAr1GnPlMfjgpkOX9u/0WsOk='
+    version = 'v1.85.0'
+    hash = 'sha256-sxkCMSO1ZctKJ2W4vmNJtchvqRzO4dJergLqmP0SbA8='
 
   [mod.'google.golang.org/protobuf']
     version = 'v1.36.12'
@@ -366,16 +366,16 @@ schema = 3
     hash = 'sha256-FqL9TKYJ0XkNwJFnq9j0VvJ5ZUU1RvH/52h/f5bkYAU='
 
   [mod.'k8s.io/api']
-    version = 'v0.37.2'
-    hash = 'sha256-i6yUt2ea/tA4RgYBOM7LZXtuoDhOyk//iIsRJfTOWh8='
+    version = 'v0.37.3'
+    hash = 'sha256-gzWe9t3hZ/geJk9/FQ3ejcLGzCmHr7VsN6F7WudFnE4='
 
   [mod.'k8s.io/apimachinery']
-    version = 'v0.37.2'
-    hash = 'sha256-EU424OtsjCflnxuUCHAKsGFJyjfV5J9H4mvVAP7z95I='
+    version = 'v0.37.3'
+    hash = 'sha256-yQSo4cXMLoQpyApQqbZOyvp905KEYwJbQ62ARlKjj0U='
 
   [mod.'k8s.io/client-go']
-    version = 'v0.37.2'
-    hash = 'sha256-IxzLsEgGilnqzn+WTR9z/r96V/RLhXTQkJLC3Oa59IM='
+    version = 'v0.37.3'
+    hash = 'sha256-V1L9m7nOWQBbsz0HTTGOWdo7GWIPMq1lOZAxmtsPJJ8='
 
   [mod.'k8s.io/klog/v2']
     version = 'v2.140.0'
