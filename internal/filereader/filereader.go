@@ -33,6 +33,8 @@ type fileState struct {
 	file     *os.File
 	size     int64
 	modified time.Time
+	// inLine is set after a line was emitted in pieces and its newline has not been read yet
+	inLine bool
 }
 
 // New creates a new FileReader with the given file paths and options
@@ -284,6 +286,9 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 		return
 	}
 
+	// shortcut: state.size is the end of the last complete line, so a truncate
+	// and rewrite to at least that size goes unnoticed; track the read end too
+	// if copytruncate rotation shows up as garbled lines.
 	if info.Size() < state.size {
 		// File was truncated, reopen from beginning
 		fr.reopenFile(filePath)
@@ -298,6 +303,44 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 	buf := make([]byte, maxScanTokenSize)
 	scanner.Buffer(buf, maxScanTokenSize)
 
+	// Only newline-terminated lines are tokens: a line the writer has not
+	// finished yet stays in the file and is re-read on the next event. A line
+	// that fills the buffer is emitted in maxScanTokenSize pieces so that the
+	// follower cannot stall on it.
+	// A line that never gets its newline is not delivered in follow mode, like tail -f.
+	var consumed int64
+	scanner.Split(func(data []byte, _ bool) (int, []byte, error) {
+		if state.inLine {
+			// The last token was a forced piece: its line's terminator must
+			// not become an empty entry.
+			switch {
+			case len(data) == 0 || (len(data) == 1 && data[0] == '\r'):
+				return 0, nil, nil // wait to see what follows
+			case data[0] == '\n':
+				state.inLine = false
+				consumed++
+				return 1, nil, nil
+			case len(data) >= 2 && data[0] == '\r' && data[1] == '\n':
+				state.inLine = false
+				consumed += 2
+				return 2, nil, nil
+			}
+			state.inLine = false
+		}
+		advance, token, err := bufio.ScanLines(data, false)
+		if advance == 0 && len(data) >= maxScanTokenSize {
+			// Keep a trailing \r for the next call: it may start a CRLF
+			advance = len(data)
+			if data[advance-1] == '\r' {
+				advance--
+			}
+			token = data[:advance]
+			state.inLine = true
+		}
+		consumed += int64(advance)
+		return advance, token, err
+	})
+
 	// Read new lines
 	for scanner.Scan() {
 		select {
@@ -307,10 +350,10 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 		}
 	}
 
-	// Update file state
+	// Update file state: rewind to the end of the last complete line
 	fr.mu.Lock()
 	if state.file != nil {
-		if pos, err := state.file.Seek(0, io.SeekCurrent); err == nil {
+		if pos, err := state.file.Seek(state.size+consumed, io.SeekStart); err == nil {
 			state.size = pos
 		}
 		state.modified = info.ModTime()
@@ -343,6 +386,7 @@ func (fr *FileReader) reopenFile(filePath string) {
 	// Update state
 	state.file = file
 	state.size = 0
+	state.inLine = false
 
 	log.Printf("Reopened file %s (likely rotated)", filePath)
 }
