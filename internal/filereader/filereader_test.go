@@ -146,6 +146,59 @@ func TestFollowJoinsLineFlushedInTwoWrites(t *testing.T) {
 	}
 }
 
+// A followed file that never writes a newline must not grow memory without
+// bound: the tail is emitted once it reaches the 1 MB line cap
+func TestFollowCapsLineWithoutNewline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.log")
+	if err := os.WriteFile(path, []byte("initial\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	reader, err := New([]string{path}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(reader.Stop)
+	lines := reader.Start()
+	nextLine := func() string {
+		t.Helper()
+		select {
+		case line := <-lines:
+			return line
+		case <-time.After(5 * time.Second):
+			t.Fatal("line was not delivered")
+			return ""
+		}
+	}
+	if line := nextLine(); line != "initial" {
+		t.Fatalf("initial line = %q, want initial", line)
+	}
+	waitFor(t, "file watch to be registered", func() bool {
+		reader.mu.Lock()
+		defer reader.mu.Unlock()
+		watcher := reader.watchers[path]
+		return watcher != nil && len(watcher.WatchList()) > 0
+	})
+
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, writeErr := file.WriteString(strings.Repeat("x", maxLineBytes+10) + "\nnext\n")
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	if line := nextLine(); len(line) < maxLineBytes {
+		t.Fatalf("first piece has %d bytes, want at least the %d byte cap", len(line), maxLineBytes)
+	}
+	// The remainder of the long line and the next line still arrive
+	got := nextLine() + "|" + nextLine()
+	if !strings.HasSuffix(got, "|next") {
+		t.Fatalf("follower did not continue after the capped line: %q", got)
+	}
+}
+
 // Helpers
 
 func waitFor(t *testing.T, description string, ready func() bool) {

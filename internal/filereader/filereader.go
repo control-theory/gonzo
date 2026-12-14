@@ -30,6 +30,9 @@ type FileReader struct {
 }
 
 // fileState tracks the current position and state of a file being followed
+// maxLineBytes bounds one followed line (the former scanner limit)
+const maxLineBytes = 1024 * 1024
+
 type fileState struct {
 	file     *os.File
 	size     int64
@@ -295,29 +298,33 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 		return
 	}
 
-	data, err := io.ReadAll(state.file)
-	if err != nil {
-		log.Printf("Error reading %s: %v", filePath, err)
-	}
-	data = append(state.pending, data...)
-	state.pending = nil
-
-	// Emit complete lines only; the tail waits for its newline
+	// Read in bounded pieces so a fast writer cannot make us buffer the whole
+	// delta in memory; the old scanner used the same 1 MB ceiling
+	reader := bufio.NewReaderSize(state.file, 64*1024)
 	for {
-		end := bytes.IndexByte(data, '\n')
-		if end < 0 {
-			break
+		chunk, err := reader.ReadSlice('\n')
+		state.pending = append(state.pending, chunk...)
+
+		if err == nil || (err == bufio.ErrBufferFull && len(state.pending) >= maxLineBytes) {
+			// A complete line, or a newline-less tail that hit the cap: emit it
+			// so memory stays bounded for binary or misconfigured writers
+			line := string(bytes.TrimSuffix(bytes.TrimSuffix(state.pending, []byte("\n")), []byte("\r")))
+			state.pending = state.pending[:0]
+			select {
+			case <-fr.ctx.Done():
+				return
+			case fr.lineChan <- line:
+			}
+			continue
 		}
-		line := string(bytes.TrimSuffix(data[:end], []byte("\r")))
-		data = data[end+1:]
-		select {
-		case <-fr.ctx.Done():
-			return
-		case fr.lineChan <- line:
+		if err == bufio.ErrBufferFull {
+			continue
 		}
-	}
-	if len(data) > 0 {
-		state.pending = append([]byte(nil), data...)
+		// EOF: the unterminated tail stays in pending until its newline arrives
+		if err != io.EOF {
+			log.Printf("Error reading %s: %v", filePath, err)
+		}
+		break
 	}
 
 	// Update file state
