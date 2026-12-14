@@ -69,6 +69,10 @@ schema = 3
     version = 'v2.5.0'
     hash = 'sha256-Men4JLhiuEtAx8ZSzId5ciRWhud68o3k/B48ppwyxkM='
 
+  [mod.'github.com/coder/websocket']
+    version = 'v1.8.16'
+    hash = 'sha256-QNdHVL+btSHHfr958+h4QpId8n/hO+BYplL0oMzFaM0='
+
   [mod.'github.com/davecgh/go-spew']
     version = 'v1.1.2-0.20180830191138-d8f796af33cc'
     hash = 'sha256-fV9oI51xjHdOmEx6+dlq7Ku2Ag+m/bmbzPo6A4Y74qc='
@@ -388,10 +392,6 @@ schema = 3
   [mod.'k8s.io/utils']
     version = 'v0.0.0-20260626114624-be93311217bd'
     hash = 'sha256-oxvZoQ4Z/v/OYbkllb6pTJTRW18PCuBg6WxE5o6L3Jc='
-
-  [mod.'nhooyr.io/websocket']
-    version = 'v1.8.17'
-    hash = 'sha256-YIYdIz3KR3j3ykT/TSOoftwkCoZdX1/bUtlXm3RjfoQ='
 
   [mod.'sigs.k8s.io/json']
     version = 'v0.0.0-20250730193827-2d320260d730'

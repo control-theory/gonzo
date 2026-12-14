@@ -974,10 +974,8 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				}
 
 				// Update K8s source filter (both namespace and pod filtering at source)
-				if err := m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods); err != nil {
-					// Log error but don't block
-					// Note: In production, you might want to show this error to the user
-				}
+				// Best effort: a failed filter update is not surfaced in the TUI yet.
+				_ = m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods)
 			}
 
 			// Refresh filtered view
@@ -1041,7 +1039,8 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "enter":
 			// Special handling for Select All/None - apply action and close
-			if m.severityFilterSelected == 0 {
+			switch m.severityFilterSelected {
+			case 0:
 				// Select All
 				for _, severity := range severityLevels {
 					m.severityFilter[severity] = true
@@ -1050,7 +1049,7 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.updateSeverityFilterActiveStatus()
 				m.updateFilteredView()
 				return m, nil
-			} else if m.severityFilterSelected == 1 {
+			case 1:
 				// Select None
 				for _, severity := range severityLevels {
 					m.severityFilter[severity] = false
@@ -1118,37 +1117,41 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			case "up", "k":
 				// Handle scrolling based on active section
-				if m.modalActiveSection == "info" {
+				switch m.modalActiveSection {
+				case "info":
 					m.infoViewport.ScrollUp(1)
 					return m, nil
-				} else if m.modalActiveSection == "chat" {
+				case "chat":
 					// Always allow scrolling in chat section (single-line input doesn't use up/down)
 					m.chatViewport.ScrollUp(1)
 					return m, nil
 				}
 			case "down", "j":
 				// Handle scrolling based on active section
-				if m.modalActiveSection == "info" {
+				switch m.modalActiveSection {
+				case "info":
 					m.infoViewport.ScrollDown(1)
 					return m, nil
-				} else if m.modalActiveSection == "chat" {
+				case "chat":
 					// Always allow scrolling in chat section (single-line input doesn't use up/down)
 					m.chatViewport.ScrollDown(1)
 					return m, nil
 				}
 			case "pgup":
 				// Handle page navigation based on active section
-				if m.modalActiveSection == "info" {
+				switch m.modalActiveSection {
+				case "info":
 					m.infoViewport.HalfPageUp()
-				} else if m.modalActiveSection == "chat" {
+				case "chat":
 					m.chatViewport.HalfPageUp()
 				}
 				return m, nil
 			case "pgdown":
 				// Handle page navigation based on active section
-				if m.modalActiveSection == "info" {
+				switch m.modalActiveSection {
+				case "info":
 					m.infoViewport.HalfPageDown()
-				} else if m.modalActiveSection == "chat" {
+				case "chat":
 					m.chatViewport.HalfPageDown()
 				}
 				return m, nil
@@ -1489,10 +1492,11 @@ func (m *DashboardModel) moveSelection(delta int) {
 		m.selectedLogIndex = newIndex
 
 		// Update auto-scroll based on position
-		if m.selectedLogIndex == 0 {
+		switch m.selectedLogIndex {
+		case 0:
 			// At top - disable auto-scroll
 			m.logAutoScroll = false
-		} else if m.selectedLogIndex == maxItems-1 {
+		case maxItems - 1:
 			// At bottom - enable auto-scroll
 			m.logAutoScroll = true
 		}

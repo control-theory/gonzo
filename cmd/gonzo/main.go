@@ -26,36 +26,36 @@ func GetVersionInfo() (string, string) {
 
 // Config struct for application configuration
 type Config struct {
-	MemorySize           int           `mapstructure:"memory-size"`
-	UpdateInterval       time.Duration `mapstructure:"update-interval"`
-	LogBuffer            int           `mapstructure:"log-buffer"`
-	TestMode             bool          `mapstructure:"test-mode"`
-	ConfigFile           string        `mapstructure:"config"`
-	AIProvider           string        `mapstructure:"ai-provider"`
-	AIModel              string        `mapstructure:"ai-model"`
-	Files                []string      `mapstructure:"files"`
-	Follow               bool          `mapstructure:"follow"`
-	OTLPEnabled          bool          `mapstructure:"otlp-enabled"`
-	OTLPGRPCPort         int           `mapstructure:"otlp-grpc-port"`
-	OTLPHTTPPort         int           `mapstructure:"otlp-http-port"`
-	VmlogsURL            string        `mapstructure:"vmlogs-url"`
-	VmlogsUser           string        `mapstructure:"vmlogs-user"`
-	VmlogsPassword       string        `mapstructure:"vmlogs-password"`
-	VmlogsQuery          string        `mapstructure:"vmlogs-query"`
-	K8sEnabled           bool          `mapstructure:"k8s-enabled"`
-	K8sKubeconfig        string        `mapstructure:"k8s-kubeconfig"`
-	K8sContext           string        `mapstructure:"k8s-context"`
-	K8sNamespaces        []string      `mapstructure:"k8s-namespaces"`
-	K8sSelector          string        `mapstructure:"k8s-selector"`
-	K8sSince             int64         `mapstructure:"k8s-since"`
-	K8sTailLines         int64         `mapstructure:"k8s-tail-lines"`
-	Skin                 string        `mapstructure:"skin"`
-	StopWords            []string      `mapstructure:"stop-words"`
-	Format               string        `mapstructure:"format"`
-	DisableVersionCheck  bool          `mapstructure:"disable-version-check"`
-	ReverseScrollWheel   bool          `mapstructure:"reverse-scroll-wheel"`
-	UseLogTime           bool          `mapstructure:"use-log-time"`
-	HideChatPane         bool          `mapstructure:"hide-chat-pane"`
+	MemorySize          int           `mapstructure:"memory-size"`
+	UpdateInterval      time.Duration `mapstructure:"update-interval"`
+	LogBuffer           int           `mapstructure:"log-buffer"`
+	TestMode            bool          `mapstructure:"test-mode"`
+	ConfigFile          string        `mapstructure:"config"`
+	AIProvider          string        `mapstructure:"ai-provider"`
+	AIModel             string        `mapstructure:"ai-model"`
+	Files               []string      `mapstructure:"files"`
+	Follow              bool          `mapstructure:"follow"`
+	OTLPEnabled         bool          `mapstructure:"otlp-enabled"`
+	OTLPGRPCPort        int           `mapstructure:"otlp-grpc-port"`
+	OTLPHTTPPort        int           `mapstructure:"otlp-http-port"`
+	VmlogsURL           string        `mapstructure:"vmlogs-url"`
+	VmlogsUser          string        `mapstructure:"vmlogs-user"`
+	VmlogsPassword      string        `mapstructure:"vmlogs-password"`
+	VmlogsQuery         string        `mapstructure:"vmlogs-query"`
+	K8sEnabled          bool          `mapstructure:"k8s-enabled"`
+	K8sKubeconfig       string        `mapstructure:"k8s-kubeconfig"`
+	K8sContext          string        `mapstructure:"k8s-context"`
+	K8sNamespaces       []string      `mapstructure:"k8s-namespaces"`
+	K8sSelector         string        `mapstructure:"k8s-selector"`
+	K8sSince            int64         `mapstructure:"k8s-since"`
+	K8sTailLines        int64         `mapstructure:"k8s-tail-lines"`
+	Skin                string        `mapstructure:"skin"`
+	StopWords           []string      `mapstructure:"stop-words"`
+	Format              string        `mapstructure:"format"`
+	DisableVersionCheck bool          `mapstructure:"disable-version-check"`
+	ReverseScrollWheel  bool          `mapstructure:"reverse-scroll-wheel"`
+	UseLogTime          bool          `mapstructure:"use-log-time"`
+	HideChatPane        bool          `mapstructure:"hide-chat-pane"`
 
 	// Web dashboard (Dstl8 Lite)
 	WebPort     int  `mapstructure:"web-port"`
@@ -196,38 +196,43 @@ func init() {
 	rootCmd.Flags().Int("web-port", 5718, "Port for the Dstl8 Lite web dashboard")
 	rootCmd.Flags().Bool("web-disabled", false, "Disable the web dashboard")
 
-	// Bind flags to viper
-	viper.BindPFlag("memory-size", rootCmd.Flags().Lookup("memory-size"))
-	viper.BindPFlag("update-interval", rootCmd.Flags().Lookup("update-interval"))
-	viper.BindPFlag("log-buffer", rootCmd.Flags().Lookup("log-buffer"))
-	viper.BindPFlag("test-mode", rootCmd.Flags().Lookup("test-mode"))
-	viper.BindPFlag("ai-provider", rootCmd.Flags().Lookup("ai-provider"))
-	viper.BindPFlag("ai-model", rootCmd.Flags().Lookup("ai-model"))
-	viper.BindPFlag("files", rootCmd.Flags().Lookup("file"))
-	viper.BindPFlag("follow", rootCmd.Flags().Lookup("follow"))
-	viper.BindPFlag("otlp-enabled", rootCmd.Flags().Lookup("otlp-enabled"))
-	viper.BindPFlag("otlp-grpc-port", rootCmd.Flags().Lookup("otlp-grpc-port"))
-	viper.BindPFlag("otlp-http-port", rootCmd.Flags().Lookup("otlp-http-port"))
-	viper.BindPFlag("vmlogs-url", rootCmd.Flags().Lookup("vmlogs-url"))
-	viper.BindPFlag("vmlogs-user", rootCmd.Flags().Lookup("vmlogs-user"))
-	viper.BindPFlag("vmlogs-password", rootCmd.Flags().Lookup("vmlogs-password"))
-	viper.BindPFlag("vmlogs-query", rootCmd.Flags().Lookup("vmlogs-query"))
-	viper.BindPFlag("k8s-enabled", rootCmd.Flags().Lookup("k8s-enabled"))
-	viper.BindPFlag("k8s-kubeconfig", rootCmd.Flags().Lookup("k8s-kubeconfig"))
-	viper.BindPFlag("k8s-context", rootCmd.Flags().Lookup("k8s-context"))
-	viper.BindPFlag("k8s-namespaces", rootCmd.Flags().Lookup("k8s-namespaces"))
-	viper.BindPFlag("k8s-selector", rootCmd.Flags().Lookup("k8s-selector"))
-	viper.BindPFlag("k8s-since", rootCmd.Flags().Lookup("k8s-since"))
-	viper.BindPFlag("k8s-tail-lines", rootCmd.Flags().Lookup("k8s-tail-lines"))
-	viper.BindPFlag("skin", rootCmd.Flags().Lookup("skin"))
-	viper.BindPFlag("stop-words", rootCmd.Flags().Lookup("stop-words"))
-	viper.BindPFlag("format", rootCmd.Flags().Lookup("format"))
-	viper.BindPFlag("disable-version-check", rootCmd.Flags().Lookup("disable-version-check"))
-	viper.BindPFlag("reverse-scroll-wheel", rootCmd.Flags().Lookup("reverse-scroll-wheel"))
-	viper.BindPFlag("use-log-time", rootCmd.Flags().Lookup("use-log-time"))
-	viper.BindPFlag("hide-chat-pane", rootCmd.Flags().Lookup("hide-chat-pane"))
-	viper.BindPFlag("web-port", rootCmd.Flags().Lookup("web-port"))
-	viper.BindPFlag("web-disabled", rootCmd.Flags().Lookup("web-disabled"))
+	// Bind flags to viper. BindPFlag only fails on a nil flag (a typo in a name below), so fail fast.
+	bind := func(key, flag string) {
+		if err := viper.BindPFlag(key, rootCmd.Flags().Lookup(flag)); err != nil {
+			panic(err)
+		}
+	}
+	bind("memory-size", "memory-size")
+	bind("update-interval", "update-interval")
+	bind("log-buffer", "log-buffer")
+	bind("test-mode", "test-mode")
+	bind("ai-provider", "ai-provider")
+	bind("ai-model", "ai-model")
+	bind("files", "file")
+	bind("follow", "follow")
+	bind("otlp-enabled", "otlp-enabled")
+	bind("otlp-grpc-port", "otlp-grpc-port")
+	bind("otlp-http-port", "otlp-http-port")
+	bind("vmlogs-url", "vmlogs-url")
+	bind("vmlogs-user", "vmlogs-user")
+	bind("vmlogs-password", "vmlogs-password")
+	bind("vmlogs-query", "vmlogs-query")
+	bind("k8s-enabled", "k8s-enabled")
+	bind("k8s-kubeconfig", "k8s-kubeconfig")
+	bind("k8s-context", "k8s-context")
+	bind("k8s-namespaces", "k8s-namespaces")
+	bind("k8s-selector", "k8s-selector")
+	bind("k8s-since", "k8s-since")
+	bind("k8s-tail-lines", "k8s-tail-lines")
+	bind("skin", "skin")
+	bind("stop-words", "stop-words")
+	bind("format", "format")
+	bind("disable-version-check", "disable-version-check")
+	bind("reverse-scroll-wheel", "reverse-scroll-wheel")
+	bind("use-log-time", "use-log-time")
+	bind("hide-chat-pane", "hide-chat-pane")
+	bind("web-port", "web-port")
+	bind("web-disabled", "web-disabled")
 	// Add version command
 	rootCmd.AddCommand(versionCmd)
 }

@@ -88,7 +88,7 @@ func (s *PodLogStreamer) streamLogs() {
 			s.pod.Namespace, s.pod.Name, s.container, err)
 		return
 	}
-	defer stream.Close()
+	defer func() { _ = stream.Close() }()
 
 	// Read logs line by line
 	scanner := bufio.NewScanner(stream)

@@ -111,7 +111,7 @@ func (c *Checker) CheckInBackground() {
 		if err != nil {
 			return // Silently ignore errors
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		// Read response body
 		body, err := io.ReadAll(resp.Body)

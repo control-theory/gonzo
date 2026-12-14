@@ -125,7 +125,7 @@ func (r *Receiver) Stop() {
 	}
 
 	if r.httpServer != nil {
-		r.httpServer.Shutdown(context.Background())
+		_ = r.httpServer.Shutdown(context.Background())
 	}
 
 	r.wg.Wait()
@@ -190,26 +190,27 @@ func (r *Receiver) handleHTTPLogs(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "Failed to read request body", http.StatusBadRequest)
 		return
 	}
-	defer req.Body.Close()
+	defer func() { _ = req.Body.Close() }()
 
 	// Create an ExportLogsServiceRequest
 	var exportReq otlpgrpc.ExportLogsServiceRequest
 
 	// Check Content-Type to determine how to parse
 	contentType := req.Header.Get("Content-Type")
-	if contentType == "application/x-protobuf" || contentType == "application/protobuf" {
+	switch contentType {
+	case "application/x-protobuf", "application/protobuf":
 		// Parse binary protobuf
 		if err := proto.Unmarshal(body, &exportReq); err != nil {
 			http.Error(w, "Failed to unmarshal protobuf", http.StatusBadRequest)
 			return
 		}
-	} else if contentType == "application/json" {
+	case "application/json":
 		// Parse JSON
 		if err := r.jsonUnmarshaler.Unmarshal(body, &exportReq); err != nil {
 			http.Error(w, "Failed to unmarshal JSON", http.StatusBadRequest)
 			return
 		}
-	} else {
+	default:
 		// Try protobuf first, then JSON
 		if err := proto.Unmarshal(body, &exportReq); err != nil {
 			// Try JSON
@@ -236,12 +237,12 @@ func (r *Receiver) handleHTTPLogs(w http.ResponseWriter, req *http.Request) {
 		// Return JSON response
 		w.Header().Set("Content-Type", "application/json")
 		jsonBytes, _ := r.jsonMarshaler.Marshal(response)
-		w.Write(jsonBytes)
+		_, _ = w.Write(jsonBytes)
 	} else {
 		// Return protobuf response
 		w.Header().Set("Content-Type", "application/x-protobuf")
 		protoBytes, _ := proto.Marshal(response)
-		w.Write(protoBytes)
+		_, _ = w.Write(protoBytes)
 	}
 }
 

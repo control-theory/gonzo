@@ -238,14 +238,14 @@ type DashboardModel struct {
 	webPort int // Port for the Dstl8 Lite web dashboard (for browser open shortcut)
 
 	// What's New modal
-	showWhatsNewModal      bool
-	releasesFetcher        *releases.Fetcher
-	currentVersion         string
-	lastSeenVersion        string
-	whatsNewCheckDone      bool   // true after we've checked whether to auto-show
-	whatsNewRetries        int    // retry counter for waiting on background fetch
-	whatsNewRenderedCache  string // pre-rendered content (glamour is expensive)
-	whatsNewCacheWidth     int    // width the cache was rendered at
+	showWhatsNewModal     bool
+	releasesFetcher       *releases.Fetcher
+	currentVersion        string
+	lastSeenVersion       string
+	whatsNewCheckDone     bool   // true after we've checked whether to auto-show
+	whatsNewRetries       int    // retry counter for waiting on background fetch
+	whatsNewRenderedCache string // pre-rendered content (glamour is expensive)
+	whatsNewCacheWidth    int    // width the cache was rendered at
 }
 
 // UpdateMsg contains data updates for the dashboard
@@ -340,11 +340,11 @@ func NewDashboardModel(maxLogBuffer int, updateInterval time.Duration, aiProvide
 		heatmapData:         make([]HeatmapMinute, 0),
 		drain3BySeverity:    InitializeDrain3BySeverity(),
 		servicesBySeverity:  make(map[string][]ServiceCount),
-		availableIntervals: availableIntervals,
-		currentIntervalIdx: currentIdx,
-		infoViewport:       viewport.New(80, 20), // Will be resized later
-		chatViewport:        viewport.New(30, 20),        // Will be resized later
-		modalActiveSection:  "info",                      // Start with info section active
+		availableIntervals:  availableIntervals,
+		currentIntervalIdx:  currentIdx,
+		infoViewport:        viewport.New(80, 20), // Will be resized later
+		chatViewport:        viewport.New(30, 20), // Will be resized later
+		modalActiveSection:  "info",               // Start with info section active
 		chatHistory:         make([]string, 0),
 		chatAutoScroll:      true,               // Enable auto-scroll for new messages
 		chatPaneVisible:     true,               // Chat pane visible by default
@@ -544,7 +544,7 @@ func (m *DashboardModel) openBrowser(url string) {
 	default:
 		cmd = exec.Command("xdg-open", url)
 	}
-	cmd.Start()
+	_ = cmd.Start()
 }
 
 // SetK8sSource sets the Kubernetes log source for the dashboard
@@ -590,34 +590,36 @@ func (m *DashboardModel) toggleColumnsMode() {
 		if hasK8sColumns && !hasNormalColumns {
 			// Switch to normal mode (Host/Service)
 			for _, col := range m.activeColumns {
-				if col.Key == "k8s.namespace" {
+				switch col.Key {
+				case "k8s.namespace":
 					// Replace with host.name
 					newColumns = append(newColumns, ColumnConfig{
 						Key: "host.name", Label: "Host", Width: 12, Enabled: true, IsDefault: true,
 					})
-				} else if col.Key == "k8s.pod" {
+				case "k8s.pod":
 					// Replace with service.name
 					newColumns = append(newColumns, ColumnConfig{
 						Key: "service.name", Label: "Service", Width: 16, Enabled: true, IsDefault: true,
 					})
-				} else {
+				default:
 					newColumns = append(newColumns, col)
 				}
 			}
 		} else {
 			// Switch to k8s mode (Namespace/Pod)
 			for _, col := range m.activeColumns {
-				if col.Key == "host.name" {
+				switch col.Key {
+				case "host.name":
 					// Replace with k8s.namespace
 					newColumns = append(newColumns, ColumnConfig{
 						Key: "k8s.namespace", Label: "Namespace", Width: 20, Enabled: true, IsDefault: true,
 					})
-				} else if col.Key == "service.name" {
+				case "service.name":
 					// Replace with k8s.pod
 					newColumns = append(newColumns, ColumnConfig{
 						Key: "k8s.pod", Label: "Pod", Width: 20, Enabled: true, IsDefault: true,
 					})
-				} else {
+				default:
 					newColumns = append(newColumns, col)
 				}
 			}

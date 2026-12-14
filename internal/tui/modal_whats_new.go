@@ -141,7 +141,7 @@ func (m *DashboardModel) buildWhatsNewContent(width int) string {
 func (m *DashboardModel) saveWhatsNewState() tea.Cmd {
 	base := baseVersion(m.currentVersion)
 	return func() tea.Msg {
-		state.Save(state.AppState{LastSeenVersion: base})
+		_ = state.Save(state.AppState{LastSeenVersion: base})
 		return nil
 	}
 }
