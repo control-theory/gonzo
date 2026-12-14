@@ -162,6 +162,27 @@ func TestFollowSplitsOverlongLine(t *testing.T) {
 	wantLines(t, reader, strings.Repeat("x", mb), strings.Repeat("x", mb), strings.Repeat("x", 10), "next")
 }
 
+// The terminator of a line emitted in 1 MB pieces must not become an empty
+// entry: exact multiples, a CRLF split by the piece boundary, and a newline
+// that arrives in a later write.
+func TestFollowOverlongLineTerminatorIsNotAnEntry(t *testing.T) {
+	const mb = 1024 * 1024
+	reader, _, write := followedFile(t)
+
+	write(strings.Repeat("x", 2*mb) + "\nnext\n")
+	wantLines(t, reader, strings.Repeat("x", mb), strings.Repeat("x", mb), "next")
+
+	write(strings.Repeat("y", mb-1) + "\r\nnext\n")
+	wantLines(t, reader, strings.Repeat("y", mb-1), "next")
+
+	write(strings.Repeat("z", mb))
+	wantLines(t, reader, strings.Repeat("z", mb))
+	write("\r")
+	wantLines(t, reader)
+	write("\nnext\n")
+	wantLines(t, reader, "next")
+}
+
 // A writer that never sends a newline, in pieces far smaller than the buffer,
 // must not make the follower hold more than 1 MB.
 func TestFollowCapsLineWithoutNewline(t *testing.T) {
