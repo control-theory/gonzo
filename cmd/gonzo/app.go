@@ -31,6 +31,7 @@ import (
 	webembed "github.com/control-theory/gonzo/web"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/go-logr/logr"
 	"github.com/spf13/cobra"
 	"k8s.io/klog/v2"
 )
@@ -47,10 +48,10 @@ func runApp(cmd *cobra.Command, args []string) error {
 	// All log.Printf calls will be silently discarded
 	log.SetOutput(io.Discard)
 
-	// Suppress klog output from Kubernetes client-go
-	// This prevents errors like "request.go:752" from appearing in the TUI
-	klog.SetOutput(io.Discard)
-	klog.LogToStderr(false)
+	// Route all klog output (incl. client-go reflector errors) to a no-op logger.
+	// SetOutput alone is not enough: klog still writes ERROR+ to stderr via
+	// stderrthreshold, which scrolls the terminal under the TUI.
+	klog.SetLogger(logr.Discard())
 
 	// Start version checking in background (if not disabled)
 	var versionChecker *versioncheck.Checker
