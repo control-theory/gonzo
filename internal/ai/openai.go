@@ -215,7 +215,7 @@ func (c *OpenAIClient) AnalyzeLog(logMessage, severity, timestamp string, attrib
 	if err != nil {
 		return "", fmt.Errorf("failed to make request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	// Read response body for flexible parsing
 	bodyBytes, err := io.ReadAll(resp.Body)
@@ -320,7 +320,7 @@ Log Details (for reference):
 	if err != nil {
 		return "", fmt.Errorf("failed to make request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	// Read response body for flexible parsing
 	bodyBytes, err := io.ReadAll(resp.Body)
@@ -469,7 +469,7 @@ func (c *OpenAIClient) GetAvailableModels() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to make request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("API returned status %d", resp.StatusCode)
@@ -508,10 +508,10 @@ func (c *OpenAIClient) getOllamaModels() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to make request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("Ollama API returned status %d", resp.StatusCode)
+		return nil, fmt.Errorf("ollama API returned status %d", resp.StatusCode)
 	}
 
 	bodyBytes, err := io.ReadAll(resp.Body)
@@ -559,10 +559,10 @@ func (c *OpenAIClient) analyzeWithOllama(prompt string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to make request: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("Ollama API returned status %d", resp.StatusCode)
+		return "", fmt.Errorf("ollama API returned status %d", resp.StatusCode)
 	}
 
 	bodyBytes, err := io.ReadAll(resp.Body)

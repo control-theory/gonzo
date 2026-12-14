@@ -643,17 +643,18 @@ func (m *DashboardModel) addLogEntry(entry LogEntry) {
 			if hasNormalColumns {
 				newColumns := []ColumnConfig{}
 				for _, col := range m.activeColumns {
-					if col.Key == "host.name" {
+					switch col.Key {
+					case "host.name":
 						// Replace with k8s.namespace
 						newColumns = append(newColumns, ColumnConfig{
 							Key: "k8s.namespace", Label: "Namespace", Width: 20, Enabled: true, IsDefault: true,
 						})
-					} else if col.Key == "service.name" {
+					case "service.name":
 						// Replace with k8s.pod
 						newColumns = append(newColumns, ColumnConfig{
 							Key: "k8s.pod", Label: "Pod", Width: 20, Enabled: true, IsDefault: true,
 						})
-					} else {
+					default:
 						newColumns = append(newColumns, col)
 					}
 				}

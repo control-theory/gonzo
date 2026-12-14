@@ -9,6 +9,7 @@ require (
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/glamour v1.0.1
 	github.com/charmbracelet/lipgloss v1.1.1
+	github.com/coder/websocket v1.8.16
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-logr/logr v1.4.4
 	github.com/jaeyo/go-drain3 v0.1.2
@@ -22,7 +23,6 @@ require (
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
 	k8s.io/klog/v2 v2.140.0
-	nhooyr.io/websocket v1.8.17
 )
 
 require (

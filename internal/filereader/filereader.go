@@ -169,7 +169,7 @@ func (fr *FileReader) readFile(filePath string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	scanner := bufio.NewScanner(file)
 	// Set larger buffer size for long log lines
@@ -198,22 +198,22 @@ func (fr *FileReader) setupFileWatcher(filePath string, followWorkers *sync.Wait
 	// Get initial file info
 	info, err := os.Stat(filePath)
 	if err != nil {
-		watcher.Close()
+		_ = watcher.Close()
 		return err
 	}
 
 	// Open file and position at end
 	file, err := os.Open(filePath)
 	if err != nil {
-		watcher.Close()
+		_ = watcher.Close()
 		return err
 	}
 
 	// Seek to end of file
 	currentSize, err := file.Seek(0, io.SeekEnd)
 	if err != nil {
-		file.Close()
-		watcher.Close()
+		_ = file.Close()
+		_ = watcher.Close()
 		return err
 	}
 
@@ -330,7 +330,7 @@ func (fr *FileReader) reopenFile(filePath string) {
 
 	// Close old file
 	if state.file != nil {
-		state.file.Close()
+		_ = state.file.Close()
 	}
 
 	// Open new file
@@ -354,13 +354,13 @@ func (fr *FileReader) cleanupFile(filePath string) {
 
 	if state, exists := fr.fileStates[filePath]; exists {
 		if state.file != nil {
-			state.file.Close()
+			_ = state.file.Close()
 		}
 		delete(fr.fileStates, filePath)
 	}
 
 	if watcher, exists := fr.watchers[filePath]; exists {
-		watcher.Close()
+		_ = watcher.Close()
 		delete(fr.watchers, filePath)
 	}
 }

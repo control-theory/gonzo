@@ -63,7 +63,7 @@ func (s *Server) Start(ctx context.Context, port int) error {
 	} else {
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html")
-			fmt.Fprintf(w, `<!DOCTYPE html><html><body>
+			_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><body>
 <h1>Dstl8 Lite</h1>
 <p>Web dashboard assets not embedded. Run <code>make build</code> to include them.</p>
 <p>API available at <code>/api/*</code></p>
@@ -104,7 +104,7 @@ func (s *Server) Start(ctx context.Context, port int) error {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		s.httpServer.Shutdown(shutdownCtx)
+		_ = s.httpServer.Shutdown(shutdownCtx)
 	}()
 
 	return nil
@@ -191,5 +191,5 @@ func writeJSON(w http.ResponseWriter, v interface{}) {
 func writeError(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }

@@ -59,7 +59,7 @@ func (c *Client) Tail(ctx context.Context, logsQL string, params map[string]stri
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode/100 != 2 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
@@ -133,10 +133,8 @@ func (r *Receiver) Start() error {
 			return nil
 		}
 
-		if err := r.client.Tail(r.ctx, r.query, r.params, onLine); err != nil && !errors.Is(err, context.Canceled) {
-			// Silently ignore streaming errors to avoid UI interference
-			// The receiver will stop gracefully
-		}
+		// Streaming errors are ignored to avoid UI interference; the receiver stops gracefully.
+		_ = r.client.Tail(r.ctx, r.query, r.params, onLine)
 	}()
 
 	return nil

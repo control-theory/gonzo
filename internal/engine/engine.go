@@ -56,9 +56,9 @@ type Engine struct {
 	streams map[string]*StreamInfo
 
 	// Statistics
-	statsStartTime  time.Time
-	totalLogsEver   int
-	totalBytes      int64
+	statsStartTime time.Time
+	totalLogsEver  int
+	totalBytes     int64
 
 	// AI client for summary queries
 	aiClient ai.Client
@@ -713,10 +713,10 @@ func (e *Engine) QuerySummary(_ context.Context, filters InsightsFilters) (strin
 	// Build a prompt for the AI
 	var sb strings.Builder
 	sb.WriteString("Analyze these log entries and provide a brief summary of key issues, patterns, and recommendations:\n\n")
-	sb.WriteString(fmt.Sprintf("Total logs: %d\n", totalLogs))
+	fmt.Fprintf(&sb, "Total logs: %d\n", totalLogs)
 	sb.WriteString("Severity distribution:\n")
 	for sev, count := range severityCounts {
-		sb.WriteString(fmt.Sprintf("  %s: %d\n", sev, count))
+		fmt.Fprintf(&sb, "  %s: %d\n", sev, count)
 	}
 	sb.WriteString("\nRecent log samples:\n")
 
@@ -724,7 +724,7 @@ func (e *Engine) QuerySummary(_ context.Context, filters InsightsFilters) (strin
 	sampleCount := min(50, len(entries))
 	start := len(entries) - sampleCount
 	for _, entry := range entries[start:] {
-		sb.WriteString(fmt.Sprintf("[%s] %s\n", entry.Severity, entry.Message))
+		fmt.Fprintf(&sb, "[%s] %s\n", entry.Severity, entry.Message)
 	}
 
 	result, err := aiClient.AnalyzeLog(sb.String(), "SUMMARY", time.Now().Format(time.RFC3339), nil)
@@ -807,7 +807,7 @@ func (e *Engine) GetSentimentHeatmap(_ context.Context, filters InsightsFilters)
 		if len(label) > maxLabelLen {
 			label = label[:maxLabelLen]
 		}
-		sb.WriteString(fmt.Sprintf("%-*s │", maxLabelLen, label))
+		fmt.Fprintf(&sb, "%-*s │", maxLabelLen, label)
 
 		// Walk through time buckets
 		t := minTime
@@ -857,7 +857,7 @@ func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (strin
 	}
 
 	if fatalCount > 0 {
-		sb.WriteString(fmt.Sprintf("## Fatal/Critical Logs Detected\n- **%d** fatal/critical log entries found\n\n", fatalCount))
+		fmt.Fprintf(&sb, "## Fatal/Critical Logs Detected\n- **%d** fatal/critical log entries found\n\n", fatalCount)
 	}
 
 	// Check error rate
@@ -865,7 +865,7 @@ func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (strin
 	if totalCount > 0 {
 		errorRate := float64(errorCount) * 100.0 / float64(totalCount)
 		if errorRate > 10 {
-			sb.WriteString(fmt.Sprintf("## High Error Rate\n- Error rate: **%.1f%%** (%d/%d logs)\n\n", errorRate, errorCount, totalCount))
+			fmt.Fprintf(&sb, "## High Error Rate\n- Error rate: **%.1f%%** (%d/%d logs)\n\n", errorRate, errorCount, totalCount)
 		}
 	}
 
@@ -891,8 +891,8 @@ func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (strin
 		recentErrorRate := float64(recentErrors) * 100.0 / float64(recentTotal)
 		overallErrorRate := float64(errorCount+fatalCount) * 100.0 / float64(totalCount)
 		if recentErrorRate > overallErrorRate*2 && recentErrors > 5 {
-			sb.WriteString(fmt.Sprintf("## Error Spike Detected\n- Last 5 minutes: **%.1f%%** error rate (%d errors in %d logs)\n- Overall: **%.1f%%** error rate\n\n",
-				recentErrorRate, recentErrors, recentTotal, overallErrorRate))
+			fmt.Fprintf(&sb, "## Error Spike Detected\n- Last 5 minutes: **%.1f%%** error rate (%d errors in %d logs)\n- Overall: **%.1f%%** error rate\n\n",
+				recentErrorRate, recentErrors, recentTotal, overallErrorRate)
 		}
 	}
 
@@ -930,8 +930,8 @@ func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (strin
 		variance /= float64(len(stats.sentiments))
 
 		if mean < -0.3 {
-			sb.WriteString(fmt.Sprintf("## Negative Sentiment: %s\n- Mean sentiment: **%.2f** (%.0f logs)\n- Variance: %.2f\n\n",
-				svc, mean, float64(len(stats.sentiments)), variance))
+			fmt.Fprintf(&sb, "## Negative Sentiment: %s\n- Mean sentiment: **%.2f** (%.0f logs)\n- Variance: %.2f\n\n",
+				svc, mean, float64(len(stats.sentiments)), variance)
 		}
 	}
 
@@ -1299,23 +1299,23 @@ func (e *Engine) updateStreamTracking(entry tui.LogEntry) {
 func (e *Engine) generateStatisticalSummary(totalLogs int, severityCounts map[string]int, entries []tui.LogEntry) string {
 	var sb strings.Builder
 	sb.WriteString("## Log Analysis Summary (Statistical)\n\n")
-	sb.WriteString(fmt.Sprintf("**Total logs analyzed:** %d\n\n", totalLogs))
+	fmt.Fprintf(&sb, "**Total logs analyzed:** %d\n\n", totalLogs)
 
 	sb.WriteString("### Severity Distribution\n")
 	for sev, count := range severityCounts {
 		pct := float64(count) * 100.0 / float64(max(totalLogs, 1))
-		sb.WriteString(fmt.Sprintf("- %s: %d (%.1f%%)\n", sev, count, pct))
+		fmt.Fprintf(&sb, "- %s: %d (%.1f%%)\n", sev, count, pct)
 	}
 
 	sb.WriteString("\n### Top Patterns\n")
 	patterns := e.drain3All.GetTopPatterns(5)
 	for i, p := range patterns {
-		sb.WriteString(fmt.Sprintf("%d. `%s` (%d occurrences, %.1f%%)\n", i+1, p.Template, p.Count, p.Percentage))
+		fmt.Fprintf(&sb, "%d. `%s` (%d occurrences, %.1f%%)\n", i+1, p.Template, p.Count, p.Percentage)
 	}
 
 	if len(entries) > 0 {
 		uptime := time.Since(e.statsStartTime).Round(time.Second)
-		sb.WriteString(fmt.Sprintf("\n**Uptime:** %s | **Buffer:** %d/%d\n", uptime, len(e.allLogEntries), e.maxLogBuffer))
+		fmt.Fprintf(&sb, "\n**Uptime:** %s | **Buffer:** %d/%d\n", uptime, len(e.allLogEntries), e.maxLogBuffer)
 	}
 
 	sb.WriteString("\n*Note: AI analysis is not configured. Set up an AI provider for deeper insights.*\n")

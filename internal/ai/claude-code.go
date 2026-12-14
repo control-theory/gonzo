@@ -80,7 +80,7 @@ func NewClaudeCodeClient(model string) *ClaudeCodeClient {
 // AnalyzeLog sends a log message to Claude Code for analysis
 func (c *ClaudeCodeClient) AnalyzeLog(logMessage, severity, timestamp string, attributes map[string]string) (string, error) {
 	if c == nil || !c.Validated {
-		return "", fmt.Errorf("Claude Code client not configured: %s", c.ValidationErr)
+		return "", fmt.Errorf("claude-code client not configured: %s", c.ValidationErr)
 	}
 
 	prompt := c.buildAnalysisPrompt(logMessage, severity, timestamp, attributes)
@@ -112,7 +112,7 @@ func (c *ClaudeCodeClient) AnalyzeLog(logMessage, severity, timestamp string, at
 // AnalyzeLogWithContext sends a log message to Claude Code with chat context
 func (c *ClaudeCodeClient) AnalyzeLogWithContext(logMessage, severity, timestamp string, attributes map[string]string, previousAnalysis string, question string) (string, error) {
 	if c == nil || !c.Validated {
-		return "", fmt.Errorf("Claude Code client not configured: %s", c.ValidationErr)
+		return "", fmt.Errorf("claude-code client not configured: %s", c.ValidationErr)
 	}
 
 	// Build context-aware prompt

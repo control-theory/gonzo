@@ -12,16 +12,6 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 )
 
-// extractLogEntryFromOTLPBatch extracts a LogEntry from OTLP batch data (DEPRECATED - only gets first log)
-// Use extractAllLogEntriesFromOTLPBatch instead for complete batch processing
-func extractLogEntryFromOTLPBatch(logsData *logspb.LogsData) *tui.LogEntry {
-	entries := extractAllLogEntriesFromOTLPBatch(logsData)
-	if len(entries) > 0 {
-		return entries[0]
-	}
-	return nil
-}
-
 // extractAllLogEntriesFromOTLPBatch extracts ALL LogEntries from OTLP batch data
 func extractAllLogEntriesFromOTLPBatch(logsData *logspb.LogsData) []*tui.LogEntry {
 	var allEntries []*tui.LogEntry
