@@ -15,12 +15,12 @@ import (
 
 // Server is the HTTP server for the Dstl8 Lite web dashboard.
 type Server struct {
-	engine      *engine.Engine
-	httpServer  *http.Server
-	hub         *Hub
-	staticFS    fs.FS // embedded React build assets (nil if not embedded)
-	version     string
-	relFetcher  *releases.Fetcher
+	engine     *engine.Engine
+	httpServer *http.Server
+	hub        *Hub
+	staticFS   fs.FS // embedded React build assets (nil if not embedded)
+	version    string
+	relFetcher *releases.Fetcher
 }
 
 // NewServer creates a new web dashboard server.

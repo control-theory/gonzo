@@ -39,11 +39,11 @@ type SeverityGroup struct {
 
 // SentimentBucket represents one time bucket of sentiment data for a group.
 type SentimentBucket struct {
-	Timestamp   int64   `json:"timestamp"`
-	GroupValue  string  `json:"group_value"`
-	Sentiment   float64 `json:"sentiment"`
-	IsAnomaly   bool    `json:"is_anomaly,omitempty"`
-	LogCount    int     `json:"log_count"`
+	Timestamp  int64   `json:"timestamp"`
+	GroupValue string  `json:"group_value"`
+	Sentiment  float64 `json:"sentiment"`
+	IsAnomaly  bool    `json:"is_anomaly,omitempty"`
+	LogCount   int     `json:"log_count"`
 }
 
 // SentimentData is the response format for sentiment queries.
@@ -113,7 +113,7 @@ type InsightsParams struct {
 
 // StreamInfo represents an active log input stream.
 type StreamInfo struct {
-	Source    string    `json:"source"`
+	Source   string    `json:"source"`
 	Stream   string    `json:"stream"`
 	LogCount int64     `json:"log_count"`
 	LastSeen time.Time `json:"last_seen"`
@@ -142,9 +142,9 @@ type AttributeEntry struct {
 
 // EngineStats holds engine-level statistics.
 type EngineStats struct {
-	StartTime      time.Time `json:"start_time"`
-	TotalLogsEver  int       `json:"total_logs_ever"`
-	TotalBytes     int64     `json:"total_bytes"`
-	BufferSize     int       `json:"buffer_size"`
-	BufferUsed     int       `json:"buffer_used"`
+	StartTime     time.Time `json:"start_time"`
+	TotalLogsEver int       `json:"total_logs_ever"`
+	TotalBytes    int64     `json:"total_bytes"`
+	BufferSize    int       `json:"buffer_size"`
+	BufferUsed    int       `json:"buffer_used"`
 }
