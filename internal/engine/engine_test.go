@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -115,4 +117,32 @@ func TestQuerySeverityTimeSeries_MultipleSeverities(t *testing.T) {
 	if points[0].Counts["ERROR"] != 1 || points[0].Counts["WARN"] != 1 || points[0].Counts["INFO"] != 0 {
 		t.Fatalf("unexpected counts: %+v", points[0].Counts)
 	}
+}
+
+func TestQuerySummaryConcurrentWithIngest(t *testing.T) {
+	eng := NewEngine(100, nil, nil, false)
+	now := time.Now()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := range 200 {
+			eng.Ingest(tui.LogEntry{
+				Timestamp: now.Add(time.Duration(i) * time.Millisecond),
+				Severity:  "ERROR",
+				Message:   fmt.Sprintf("request %d failed", i),
+			})
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for range 200 {
+			if _, err := eng.QuerySummary(context.Background(), InsightsFilters{}); err != nil {
+				t.Errorf("QuerySummary error: %v", err)
+				return
+			}
+		}
+	}()
+	wg.Wait()
 }
