@@ -331,6 +331,11 @@ export OPENAI_API_KEY="local-key"
 export OPENAI_API_BASE="http://localhost:1234/v1"
 gonzo -f logs.json
 
+# Using local Rapid-MLX on Apple Silicon (auto-selects first available)
+export OPENAI_API_KEY="local-key"
+export OPENAI_API_BASE="http://localhost:8000/v1"
+gonzo -f logs.json
+
 # Using Ollama (auto-selects best model like gpt-oss:20b)
 export OPENAI_API_KEY="ollama"
 export OPENAI_API_BASE="http://localhost:11434"
@@ -667,6 +672,26 @@ cat logs.json | gonzo --ai-model="gpt-oss:20b"
 cat logs.json | gonzo --ai-model="llama3"
 ```
 
+#### Rapid-MLX (Local AI on Apple Silicon)
+
+[Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) serves MLX models through an OpenAI-compatible API on Apple Silicon Macs.
+
+```bash
+# 1. Install and start the server (pin the port; --no-telemetry turns off anonymous usage stats)
+pip install rapid-mlx   # or: brew install rapid-mlx
+rapid-mlx --no-telemetry serve qwen3.5-4b-4bit --port 8000
+
+# 2. Set environment variables (IMPORTANT: include /v1 in URL)
+export OPENAI_API_KEY="local-key"
+export OPENAI_API_BASE="http://localhost:8000/v1"
+
+# Auto-select first available model (recommended)
+cat logs.json | gonzo
+
+# Or specify the exact model id reported by /v1/models
+cat logs.json | gonzo --ai-model="mlx-community/Qwen3.5-4B-MLX-4bit"
+```
+
 #### Custom OpenAI-Compatible APIs
 
 ```bash
@@ -727,6 +752,12 @@ When you don't specify the `--ai-model` flag, Gonzo automatically selects the be
 - ✅ Use full model name: `--ai-model="openai/model-name"`
 - ✅ Include `/v1` in base URL: `http://localhost:1234/v1`
 - ✅ Check available models: `curl http://localhost:1234/v1/models`
+
+**Rapid-MLX Issues:**
+
+- ✅ Ensure server is running: `rapid-mlx --no-telemetry serve <model> --port 8000`
+- ✅ Include `/v1` in base URL: `http://localhost:8000/v1`
+- ✅ Check available models: `curl http://localhost:8000/v1/models`
 
 **Ollama Issues:**
 

@@ -107,6 +107,7 @@ echo $OPENAI_API_KEY
 echo $ANTHROPIC_API_KEY
 curl -s http://localhost:11434/api/tags 2>/dev/null    # Ollama
 curl -s http://localhost:1234/v1/models 2>/dev/null    # LM Studio
+curl -s http://localhost:8000/v1/models 2>/dev/null    # Rapid-MLX (Apple Silicon)
 ```
 
 **Provider priority (suggest in this order):**
@@ -116,7 +117,7 @@ curl -s http://localhost:1234/v1/models 2>/dev/null    # LM Studio
 | Running inside Claude Code | Use `claude-code` provider (already authenticated, zero config) |
 | `ANTHROPIC_API_KEY` set | Use OpenAI-compatible endpoint with Anthropic |
 | `OPENAI_API_KEY` set | Ready to go — confirm model preference |
-| Ollama or LM Studio running | Offer as privacy-conscious / offline option |
+| Ollama, LM Studio, or Rapid-MLX running | Offer as privacy-conscious / offline option (Rapid-MLX: start with `--no-telemetry`) |
 | Nothing available | Skip — note they can configure later |
 
 **Provider configuration:**
@@ -127,6 +128,7 @@ curl -s http://localhost:1234/v1/models 2>/dev/null    # LM Studio
 | OpenAI | `OPENAI_API_KEY="sk-..."` | Default provider. |
 | Ollama | `OPENAI_API_KEY="ollama"` + `OPENAI_API_BASE="http://localhost:11434"` | Free, private, offline. |
 | LM Studio | `OPENAI_API_KEY="local-key"` + `OPENAI_API_BASE="http://localhost:1234/v1"` | Include `/v1` in URL. |
+| Rapid-MLX | `OPENAI_API_KEY="local-key"` + `OPENAI_API_BASE="http://localhost:8000/v1"` | Apple Silicon. Include `/v1` in URL; start with `--no-telemetry` to disable usage stats. |
 | Any OpenAI-compatible | `OPENAI_API_KEY="your-key"` + `OPENAI_API_BASE="https://api.provider.com/v1"` | Any compatible endpoint. |
 
 **Config file** (`~/.config/gonzo/config.yml`):

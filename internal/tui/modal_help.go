@@ -130,6 +130,7 @@ AI ANALYSIS:
   • OpenAI: export OPENAI_API_KEY=sk-your-key
   • LM Studio: export OPENAI_API_BASE=http://localhost:1234/v1
   • Ollama: export OPENAI_API_BASE=http://localhost:11434/v1
+  • Rapid-MLX: export OPENAI_API_BASE=http://localhost:8000/v1
 
   Press 'i' in log detail modal for AI insights.
   Press 'm' anywhere to switch between available models.
