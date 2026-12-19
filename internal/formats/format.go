@@ -566,13 +566,19 @@ func parseJSONPath(path string) []string {
 				current.Reset()
 			}
 			// Find the closing bracket and extract the index
+			closed := false
 			for j := i + 1; j < len(path); j++ {
 				if path[j] == ']' {
 					index := path[i+1 : j]
 					parts = append(parts, "["+index+"]")
 					i = j + 1
+					closed = true
 					break
 				}
+			}
+			if !closed {
+				parts = append(parts, path[i:])
+				i = len(path)
 			}
 		default:
 			current.WriteByte(path[i])
