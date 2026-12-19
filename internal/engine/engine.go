@@ -703,12 +703,13 @@ func (e *Engine) QuerySummary(_ context.Context, filters InsightsFilters) (strin
 	}
 	totalLogs := len(entries)
 	aiClient := e.aiClient
-	e.mu.RUnlock()
-
 	if aiClient == nil {
 		// Return a statistical summary when AI is not configured
-		return e.generateStatisticalSummary(totalLogs, severityCounts, entries), nil
+		summary := e.generateStatisticalSummary(totalLogs, severityCounts, entries)
+		e.mu.RUnlock()
+		return summary, nil
 	}
+	e.mu.RUnlock()
 
 	// Build a prompt for the AI
 	var sb strings.Builder
