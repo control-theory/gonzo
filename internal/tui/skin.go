@@ -1,11 +1,14 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/control-theory/gonzo/skins"
 	"gopkg.in/yaml.v3"
 )
 
@@ -122,6 +125,11 @@ func LoadSkin(path string) (*Skin, error) {
 		return nil, fmt.Errorf("failed to read skin file: %w", err)
 	}
 
+	return parseSkin(data)
+}
+
+// parseSkin parses skin YAML and fills in missing colors with defaults
+func parseSkin(data []byte) (*Skin, error) {
 	var skin Skin
 	if err := yaml.Unmarshal(data, &skin); err != nil {
 		return nil, fmt.Errorf("failed to parse skin file: %w", err)
@@ -230,7 +238,8 @@ func applyDefaults(colors *SkinColors, defaults *SkinColors) {
 	}
 }
 
-// LoadSkinByName loads a skin by name from the skins directory
+// LoadSkinByName loads a skin by name from the skins directory, falling back
+// to the built-in skins
 func LoadSkinByName(name string, configDir string) (*Skin, error) {
 	if name == "" || name == "default" {
 		return DefaultSkin(), nil
@@ -256,7 +265,17 @@ func LoadSkinByName(name string, configDir string) (*Skin, error) {
 		}
 	}
 
-	return LoadSkin(skinPath)
+	skin, err := LoadSkin(skinPath)
+	if err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return skin, err
+	}
+
+	// Fall back to the skins built into the binary
+	data, embedErr := skins.FS.ReadFile(name)
+	if embedErr != nil {
+		return nil, err
+	}
+	return parseSkin(data)
 }
 
 // InitializeSkin sets up the skin system with the specified skin

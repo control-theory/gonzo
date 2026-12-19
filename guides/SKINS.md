@@ -15,7 +15,7 @@ Gonzo supports customizable color schemes (skins) that allow you to personalize 
 
 ## Quick Start
 
-Be sure you download and place in the Gonzo config directory so Gonzo can find them.
+The skins listed below are built into Gonzo, so no download is needed. A skin file with the same name in `~/.config/gonzo/skins/` takes precedence over the built-in one.
 
 ```bash
 # Use a built-in skin
@@ -36,12 +36,13 @@ echo "skin: nord" >> ~/.config/gonzo/config.yml
 - **`controltheory-dark`** - Original [ControlTheory](https://www.controltheory.com) based dark theme
 - **`dracula`** - Purple-accented vampire theme
 - **`gruvbox`** - Retro groove colors
+- **`matrix`** - Green-on-black terminal theme
 - **`monokai`** - Warm high-contrast theme
 - **`nord`** - Arctic blue palette
 - **`solarized-dark`** - Precision colors for reduced eye strain
 
 ### Light Themes ☀️
-- **`controltheory`** - Original [ControlTheory](https://www.controltheory.com) based light theme
+- **`controltheory-light`** - Original [ControlTheory](https://www.controltheory.com) based light theme
 - **`github-light`** - Clean GitHub-inspired light mode
 - **`solarized-light`** - Precision light colors
 - **`vs-code-light`** - Professional VS Code style
@@ -77,9 +78,11 @@ update-interval: 2s
 
 ## Getting Example Skins
 
-The example skins are available in the [Gonzo repository](https://github.com/control-theory/gonzo) under the `skins/` directory.
+The built-in skins are also available in the [Gonzo repository](https://github.com/control-theory/gonzo) under the `skins/` directory. Copy one into `~/.config/gonzo/skins/` if you want to use it as a starting point for your own.
 
 ### Method 1: Download Individual Skins
+Only needed if you want to customize a skin; the built-in ones work without downloading.
+
 ```bash
 # Create skins directory
 mkdir -p ~/.config/gonzo/skins
