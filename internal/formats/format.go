@@ -918,7 +918,7 @@ func (p *Parser) expandPath(data interface{}, pathParts []ExpansionPathPart, par
 					var expandedData interface{}
 					if err := json.Unmarshal([]byte(expandedJSON), &expandedData); err == nil {
 						// Reconstruct the full structure with this single expanded element
-						reconstructed := p.reconstructStructure(v, pathParts[:partIndex+1], expandedData)
+						reconstructed := p.reconstructStructure(v, pathParts[partIndex:partIndex+1], expandedData)
 						if reconstructedJSON, err := json.Marshal(reconstructed); err == nil {
 							results = append(results, string(reconstructedJSON))
 						}
