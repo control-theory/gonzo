@@ -3,7 +3,10 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/control-theory/gonzo/skins"
 )
 
 func TestLoadSkinByNameUsesBuiltinSkins(t *testing.T) {
@@ -43,5 +46,23 @@ func TestLoadSkinByNamePrefersUserSkin(t *testing.T) {
 func TestLoadSkinByNameUnknownSkin(t *testing.T) {
 	if _, err := LoadSkinByName("does-not-exist", t.TempDir()); err == nil {
 		t.Error("expected error for unknown skin")
+	}
+}
+
+// Every embedded skin must load by its file name, so the docs can call them built-in.
+func TestLoadSkinByNameLoadsEveryBuiltinSkin(t *testing.T) {
+	entries, err := skins.FS.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) == 0 {
+		t.Fatal("no embedded skins found")
+	}
+	configDir := t.TempDir()
+	for _, e := range entries {
+		name := strings.TrimSuffix(e.Name(), ".yaml")
+		if _, err := LoadSkinByName(name, configDir); err != nil {
+			t.Errorf("LoadSkinByName(%q): %v", name, err)
+		}
 	}
 }

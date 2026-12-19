@@ -920,7 +920,7 @@ gonzo --skin=controltheory-dark     # Dark theme
 
 ### Available Themes
 
-**Dark Themes 🌙**: `default`, `controltheory-dark`, `dracula`, `gruvbox`, `monokai`, `nord`, `solarized-dark`
+**Dark Themes 🌙**: `default`, `controltheory-dark`, `dracula`, `gruvbox`, `matrix`, `monokai`, `nord`, `solarized-dark`
 
 **Light Themes ☀️**: `controltheory-light`, `github-light`, `solarized-light`, `vs-code-light`, `spring`
 
