@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { fetchSentiment, fetchInsightsParams } from '../api/client'
 import type { SentimentData, InsightsParams } from '../api/types'
 import { useWebSocket } from '../hooks/useWebSocket'
+import { HeatmapPanel } from '../components/panels/HeatmapPanel'
 
 // Sentiment color scale matching Dstl8 portal-ui
 const SENTIMENT_COLORS: { min: number; max: number; color: string; label: string }[] = [
@@ -52,6 +53,8 @@ export function HeatmapPage() {
   const [containerWidth, setContainerWidth] = useState(0)
   const wsUpdate = useWebSocket()
   const initialLoadDone = useRef(false)
+  const [severityKey, setSeverityKey] = useState(0)
+  useEffect(() => setSeverityKey((k) => k + 1), [wsUpdate])
 
   // Fetch available dimensions once
   useEffect(() => {
@@ -185,7 +188,7 @@ export function HeatmapPage() {
   return (
     <div className="page-content" style={{ paddingBottom: 24 }}>
       <div className="page-header">
-        <h1 className="page-title">Severity Heatmap</h1>
+        <h1 className="page-title">Heatmaps</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Group by</span>
           <select
@@ -210,6 +213,14 @@ export function HeatmapPage() {
           </select>
         </div>
       </div>
+
+      <div style={{ marginBottom: 24 }}>
+        <HeatmapPanel refreshKey={severityKey} />
+      </div>
+
+      <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 12px' }}>
+        Sentiment by group
+      </h2>
 
       {loading ? (
         <div style={{ padding: 60, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>

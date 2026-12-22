@@ -10,7 +10,30 @@ import type {
   HeatmapMinuteData,
   SeverityTimePoint,
   InsightsParams,
+  WordCount,
 } from './types'
+
+/** Filters shared by the log, severity-history and pattern endpoints. */
+export interface LogFilters {
+  search?: string
+  regex?: boolean
+  severity?: string
+  namespace?: string
+  pod?: string
+  /** Unix seconds; only entries at or after this time */
+  start?: number
+}
+
+function filterParams(f?: LogFilters): URLSearchParams {
+  const params = new URLSearchParams()
+  if (f?.search) params.set('search', f.search)
+  if (f?.search && f.regex) params.set('regex', '1')
+  if (f?.severity) params.set('severity', f.severity)
+  if (f?.namespace) params.set('namespace', f.namespace)
+  if (f?.pod) params.set('pod', f.pod)
+  if (f?.start) params.set('start', String(f.start))
+  return params
+}
 
 async function fetchJSON<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, init)
@@ -43,10 +66,9 @@ export async function fetchSentiment(groupBy?: string): Promise<SentimentData> {
   return data ?? { group_values: [], buckets: [] }
 }
 
-export async function fetchPatterns(opts?: { severity?: string; search?: string }): Promise<PatternGroup[]> {
-  const params = new URLSearchParams()
-  if (opts?.severity) params.set('severity', opts.severity)
-  if (opts?.search) params.set('search', opts.search)
+export async function fetchPatterns(opts?: LogFilters & { groupBy?: string }): Promise<PatternGroup[]> {
+  const params = filterParams(opts)
+  if (opts?.groupBy) params.set('group_by', opts.groupBy)
   const q = params.toString()
   return (await fetchJSON<PatternGroup[] | null>(`/patterns${q ? '?' + q : ''}`)) ?? []
 }
@@ -55,14 +77,8 @@ export async function fetchClasses(): Promise<ClassItem[]> {
   return (await fetchJSON<ClassItem[] | null>('/classes')) ?? []
 }
 
-export async function fetchLogs(opts?: {
-  severity?: string
-  search?: string
-  limit?: number
-}): Promise<LogSample[]> {
-  const params = new URLSearchParams()
-  if (opts?.severity) params.set('severity', opts.severity)
-  if (opts?.search) params.set('search', opts.search)
+export async function fetchLogs(opts?: LogFilters & { limit?: number }): Promise<LogSample[]> {
+  const params = filterParams(opts)
   if (opts?.limit) params.set('limit', String(opts.limit))
   const q = params.toString()
   return (await fetchJSON<LogSample[] | null>(`/logs${q ? '?' + q : ''}`)) ?? []
@@ -80,10 +96,8 @@ export function fetchSummary(): Promise<{ summary: string }> {
   return fetchJSON('/summary', { method: 'POST' })
 }
 
-export async function fetchSeverityHistory(opts?: { search?: string }): Promise<SeverityTimePoint[]> {
-  const params = new URLSearchParams()
-  if (opts?.search) params.set('search', opts.search)
-  const q = params.toString()
+export async function fetchSeverityHistory(opts?: LogFilters): Promise<SeverityTimePoint[]> {
+  const q = filterParams(opts).toString()
   return (await fetchJSON<SeverityTimePoint[] | null>(`/severity-history${q ? '?' + q : ''}`)) ?? []
 }
 
@@ -94,6 +108,10 @@ export async function fetchInsightsParams(): Promise<InsightsParams> {
 
 export async function fetchTopAttributes(limit = 20): Promise<import('./types').AttributeEntry[]> {
   return (await fetchJSON<import('./types').AttributeEntry[] | null>(`/top-attributes?limit=${limit}`)) ?? []
+}
+
+export async function fetchWords(limit = 20): Promise<WordCount[]> {
+  return (await fetchJSON<WordCount[] | null>(`/words?limit=${limit}`)) ?? []
 }
 
 export function fetchReleases(): Promise<import('./types').ReleasesResponse> {

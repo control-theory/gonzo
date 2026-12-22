@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -270,7 +271,7 @@ func (e *Engine) QuerySeverityTimeSeries(_ context.Context, filters InsightsFilt
 	defer e.mu.RUnlock()
 
 	// If no meaningful filters, return the pre-aggregated series
-	if filters.Search == nil && filters.Severity == nil && filters.Start == nil && filters.End == nil {
+	if !hasEntryFilters(filters) {
 		result := make([]SeverityTimePoint, len(e.severityTimeSeries))
 		copy(result, e.severityTimeSeries)
 		return result
@@ -611,6 +612,12 @@ func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]Pa
 		limit = *filters.Limit
 	}
 
+	// Filtered views (a stream, a search, a time range) mine patterns from the
+	// matching entries; the pre-built instances only cover the whole buffer.
+	if hasEntryFilters(filters) {
+		return patternsFromEntries(e.filterEntries(filters), groupBy == "severity", limit), nil
+	}
+
 	// For severity grouping, use the pre-built drain3 instances
 	if groupBy == "severity" {
 		result := make([]PatternGroup, 0)
@@ -653,6 +660,65 @@ func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]Pa
 		GroupValue: "all",
 		Patterns:   items,
 	}}, nil
+}
+
+// patternsFromEntries runs Drain over the given entries, as one group or per severity.
+func patternsFromEntries(entries []tui.LogEntry, bySeverity bool, limit int) []PatternGroup {
+	managers := make(map[string]*tui.Drain3Manager)
+	for _, entry := range entries {
+		key := "all"
+		if bySeverity {
+			key = entry.Severity
+		}
+		if managers[key] == nil {
+			managers[key] = tui.NewDrain3Manager()
+		}
+		managers[key].AddLogMessage(entry.Message)
+	}
+
+	keys := make([]string, 0, len(managers))
+	for k := range managers {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	result := make([]PatternGroup, 0, len(keys))
+	for _, k := range keys {
+		patterns := managers[k].GetTopPatterns(limit)
+		if len(patterns) == 0 {
+			continue
+		}
+		items := make([]PatternItem, len(patterns))
+		for i, p := range patterns {
+			items[i] = PatternItem{Pattern: p.Template, Count: p.Count, Percentage: p.Percentage}
+		}
+		result = append(result, PatternGroup{GroupValue: k, Patterns: items})
+	}
+	if len(result) == 0 && !bySeverity {
+		result = append(result, PatternGroup{GroupValue: "all", Patterns: []PatternItem{}})
+	}
+	return result
+}
+
+// GetTopWords returns the most frequent words seen since startup.
+func (e *Engine) GetTopWords(limit int) []WordCount {
+	e.mu.RLock()
+	words := make([]WordCount, 0, len(e.lifetimeWordCounts))
+	for w, c := range e.lifetimeWordCounts {
+		words = append(words, WordCount{Word: w, Count: c})
+	}
+	e.mu.RUnlock()
+
+	sort.Slice(words, func(i, j int) bool {
+		if words[i].Count == words[j].Count {
+			return words[i].Word < words[j].Word
+		}
+		return words[i].Count > words[j].Count
+	})
+	if limit > 0 && len(words) > limit {
+		words = words[:limit]
+	}
+	return words
 }
 
 // QueryClasses returns log classification distribution.
@@ -1013,6 +1079,12 @@ func (e *Engine) filterEntries(filters InsightsFilters) []tui.LogEntry {
 		severities = parseSeverityFilter(*filters.Severity)
 	}
 
+	// A regex search that does not compile falls back to a plain substring match
+	var searchRE *regexp.Regexp
+	if filters.Regex && filters.Search != nil && *filters.Search != "" {
+		searchRE, _ = regexp.Compile(*filters.Search)
+	}
+
 	for _, entry := range e.allLogEntries {
 		ts := entry.Timestamp
 		if e.useLogTime && !entry.OrigTimestamp.IsZero() {
@@ -1035,7 +1107,11 @@ func (e *Engine) filterEntries(filters InsightsFilters) []tui.LogEntry {
 		}
 
 		// Search filter
-		if filters.Search != nil && *filters.Search != "" {
+		if searchRE != nil {
+			if !matchesRegex(searchRE, entry) {
+				continue
+			}
+		} else if filters.Search != nil && *filters.Search != "" {
 			search := strings.ToLower(*filters.Search)
 			if !strings.Contains(strings.ToLower(entry.Message), search) &&
 				!strings.Contains(strings.ToLower(entry.RawLine), search) {
@@ -1061,6 +1137,28 @@ func (e *Engine) filterEntries(filters InsightsFilters) []tui.LogEntry {
 	}
 
 	return result
+}
+
+// matchesRegex reports whether the message, raw line or any attribute value matches.
+func matchesRegex(re *regexp.Regexp, entry tui.LogEntry) bool {
+	if re.MatchString(entry.Message) || re.MatchString(entry.RawLine) {
+		return true
+	}
+	for _, v := range entry.Attributes {
+		if re.MatchString(v) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasEntryFilters reports whether any filter narrows the set of log entries.
+func hasEntryFilters(f InsightsFilters) bool {
+	nonEmpty := func(p *[]string) bool { return p != nil && len(*p) > 0 }
+	return (f.Search != nil && *f.Search != "") || (f.Severity != nil && *f.Severity != "") ||
+		f.Start != nil || f.End != nil ||
+		nonEmpty(f.Namespaces) || nonEmpty(f.Pods) || nonEmpty(f.Hosts) || nonEmpty(f.Services) ||
+		nonEmpty(f.Environments) || nonEmpty(f.Clusters) || nonEmpty(f.Deployments)
 }
 
 // matchesDimensionFilter checks if an entry matches the dimension filters.

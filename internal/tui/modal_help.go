@@ -73,6 +73,8 @@ ACTIONS:
   /              - Activate filter (regex supported)
   s              - Search and highlight text in logs
   Ctrl+f         - Open severity filter modal
+  Ctrl+k         - Open Kubernetes namespace/pod filter (k8s mode)
+  R              - Reset all log filters (regex, search, severity, k8s)
   f              - Open fullscreen log viewer modal
   Space          - Pause/unpause UI updates
   c              - Toggle columns (Host/Service ↔ Namespace/Pod in k8s mode)
@@ -83,6 +85,7 @@ ACTIONS:
   r              - Reset all data (manual reset)
   u/U            - Cycle update intervals (forward/backward)
   i              - Show comprehensive statistics modal
+  H              - Show sentiment heatmap (by service, per minute)
   i              - AI analysis (when viewing log details)
   y              - Copy log message (when viewing log details)
   Ctrl+y         - Copy full log entry + attributes + AI analysis (when viewing log details)

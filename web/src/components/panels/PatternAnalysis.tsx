@@ -12,13 +12,14 @@ interface Props {
 export function PatternAnalysis({ refreshKey, search }: Props) {
   const [data, setData] = useState<PatternGroup[]>([])
   const [loading, setLoading] = useState(true)
+  const [bySeverity, setBySeverity] = useState(false)
 
   useEffect(() => {
-    fetchPatterns({ search })
+    fetchPatterns({ search, groupBy: bySeverity ? 'severity' : undefined })
       .then(setData)
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [refreshKey, search])
+  }, [refreshKey, search, bySeverity])
 
   const allPatterns = data.flatMap((g) =>
     g.patterns.map((p) => ({ ...p, group: g.group_value }))
@@ -33,9 +34,15 @@ export function PatternAnalysis({ refreshKey, search }: Props) {
     <Card className="">
       <CardHeader>
         <CardTitle>Patterns</CardTitle>
-        <span className="text-xs text-[var(--color-text-secondary)]">
-          {allPatterns.length} patterns detected
-        </span>
+        <div className="flex items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-1 text-xs text-[var(--color-text-secondary)]">
+            <input type="checkbox" checked={bySeverity} onChange={(e) => setBySeverity(e.target.checked)} />
+            By severity
+          </label>
+          <span className="text-xs text-[var(--color-text-secondary)]">
+            {allPatterns.length} patterns detected
+          </span>
+        </div>
       </CardHeader>
       {loading ? (
         <div className="flex h-32 items-center justify-center text-sm text-[var(--color-text-secondary)]">

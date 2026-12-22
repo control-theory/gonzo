@@ -254,6 +254,7 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.showModal {
 			m.showModal = false
 			m.modalContent = ""
+			m.modalTitle = ""
 			// Reset viewport scroll position for next modal
 			m.infoViewport.GotoTop()
 			m.chatViewport.GotoTop()
@@ -354,6 +355,13 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+	case "R":
+		// Reset every log filter: regex, search, severity and Kubernetes
+		if !m.showModal && !m.filterActive && !m.searchActive && !m.showSeverityFilterModal && !m.showK8sFilterModal && !m.showHelp && !m.showPatternsModal && !m.showStatsModal && !m.showCountsModal && !m.showColumnConfigModal {
+			m.resetAllFilters()
+			return m, nil
+		}
+
 	case "r":
 		// Manual reset of frequency data and patterns
 		if !m.showModal && !m.filterActive && !m.searchActive && !m.showSeverityFilterModal {
@@ -386,6 +394,13 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// Toggle statistics modal
 		if !m.showModal && !m.filterActive && !m.searchActive && !m.showHelp && !m.showPatternsModal && !m.showModelSelectionModal && !m.showSeverityFilterModal {
 			m.showStatsModal = !m.showStatsModal
+			return m, nil
+		}
+
+	case "H":
+		// Sentiment heatmap
+		if !m.showModal && !m.filterActive && !m.searchActive && !m.showHelp && !m.showPatternsModal && !m.showSeverityFilterModal && !m.showStatsModal && !m.showCountsModal && m.sentimentHeatmap != nil {
+			m.openSentimentHeatmap()
 			return m, nil
 		}
 
@@ -949,34 +964,7 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			// Apply filter and close modal
 			m.showK8sFilterModal = false
 			m.k8sFilterActive = true
-
-			// Update the actual K8s source to stream only from selected namespaces and pods
-			if m.k8sSource != nil {
-				// Build list of selected namespaces
-				var selectedNamespaces []string
-				for ns, selected := range m.k8sNamespaces {
-					if selected {
-						selectedNamespaces = append(selectedNamespaces, ns)
-					}
-				}
-
-				// If no namespaces selected, use empty string to mean "all"
-				if len(selectedNamespaces) == 0 {
-					selectedNamespaces = []string{""}
-				}
-
-				// Build list of selected pods (format: namespace/podname or just podname)
-				var selectedPods []string
-				for pod, selected := range m.k8sPods {
-					if selected {
-						selectedPods = append(selectedPods, pod)
-					}
-				}
-
-				// Update K8s source filter (both namespace and pod filtering at source)
-				// Best effort: a failed filter update is not surfaced in the TUI yet.
-				_ = m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods)
-			}
+			m.applyK8sSourceFilter()
 
 			// Refresh filtered view
 			m.updateFilteredView()
@@ -1218,6 +1206,7 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			case "escape", "esc": // escape to close modal (only if not in chat mode)
 				m.showModal = false
 				m.modalContent = ""
+				m.modalTitle = ""
 				m.currentLogEntry = nil // Clear current log entry when closing modal
 				// Reset viewport scroll position for next modal
 				m.infoViewport.GotoTop()
@@ -1264,6 +1253,7 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			case "escape", "esc":
 				m.showModal = false
 				m.modalContent = ""
+				m.modalTitle = ""
 				return m, nil
 			}
 
@@ -1542,6 +1532,66 @@ func (m *DashboardModel) moveSelection(delta int) {
 	}
 
 	m.selectedIndex[m.activeSection] = newIndex
+}
+
+// applyK8sSourceFilter streams only from the selected namespaces and pods
+func (m *DashboardModel) applyK8sSourceFilter() {
+	if m.k8sSource == nil {
+		return
+	}
+	var selectedNamespaces []string
+	for ns, selected := range m.k8sNamespaces {
+		if selected {
+			selectedNamespaces = append(selectedNamespaces, ns)
+		}
+	}
+	// If no namespaces selected, use empty string to mean "all"
+	if len(selectedNamespaces) == 0 {
+		selectedNamespaces = []string{""}
+	}
+	// Pods use the format namespace/podname or just podname
+	var selectedPods []string
+	for pod, selected := range m.k8sPods {
+		if selected {
+			selectedPods = append(selectedPods, pod)
+		}
+	}
+	// Best effort: a failed filter update is not surfaced in the TUI yet.
+	_ = m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods)
+}
+
+// resetAllFilters clears the regex filter and search, re-enables every
+// severity, and selects every known namespace and pod again.
+func (m *DashboardModel) resetAllFilters() {
+	m.filterActive = false
+	m.searchActive = false
+	m.filterInput.Blur()
+	m.searchInput.Blur()
+	m.filterInput.SetValue("")
+	m.searchInput.SetValue("")
+	m.filterRegex = nil
+	m.searchTerm = ""
+	if m.activeSection == SectionFilter {
+		m.activeSection = SectionWords
+	}
+
+	for sev := range m.severityFilter {
+		m.severityFilter[sev] = true
+	}
+	m.updateSeverityFilterActiveStatus()
+
+	if m.k8sFilterActive {
+		for ns := range m.k8sNamespaces {
+			m.k8sNamespaces[ns] = true
+		}
+		for pod := range m.k8sPods {
+			m.k8sPods[pod] = true
+		}
+		m.k8sFilterActive = false
+		m.applyK8sSourceFilter()
+	}
+
+	m.updateFilteredView()
 }
 
 // updateSeverityFilterActiveStatus updates whether severity filtering is active

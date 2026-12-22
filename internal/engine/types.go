@@ -17,6 +17,7 @@ type InsightsFilters struct {
 	Hosts        *[]string `json:"hosts,omitempty"`
 	Services     *[]string `json:"services,omitempty"`
 	Search       *string   `json:"search,omitempty"`
+	Regex        bool      `json:"regex,omitempty"` // treat Search as a regular expression
 	Severity     *string   `json:"severity,omitempty"`
 	Limit        *int      `json:"limit,omitempty"`
 }
@@ -147,4 +148,10 @@ type EngineStats struct {
 	TotalBytes    int64     `json:"total_bytes"`
 	BufferSize    int       `json:"buffer_size"`
 	BufferUsed    int       `json:"buffer_used"`
+}
+
+// WordCount is one entry of the lifetime word-frequency list.
+type WordCount struct {
+	Word  string `json:"word"`
+	Count int64  `json:"count"`
 }

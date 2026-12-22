@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -66,7 +67,7 @@ func (m *DashboardModel) renderSingleModal() string {
 		Width(contentWidth).
 		Foreground(ColorBlue).
 		Bold(true).
-		Render("Top Values")
+		Render(cmp.Or(m.modalTitle, "Top Values"))
 
 	// Status bar
 	statusBar := m.renderModalStatusBar()

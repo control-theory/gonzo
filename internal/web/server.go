@@ -52,6 +52,7 @@ func (s *Server) Start(ctx context.Context, port int) error {
 	mux.HandleFunc("GET /api/insights-params", s.handleInsightsParams)
 	mux.HandleFunc("GET /api/severity-history", s.handleSeverityTimeSeries)
 	mux.HandleFunc("GET /api/top-attributes", s.handleTopAttributes)
+	mux.HandleFunc("GET /api/words", s.handleWords)
 	mux.HandleFunc("GET /api/releases", s.handleReleases)
 
 	// WebSocket endpoint

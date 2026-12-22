@@ -134,6 +134,10 @@ func runApp(cmd *cobra.Command, args []string) error {
 
 	// Create shared analysis engine (used by web dashboard)
 	eng := engine.NewEngine(cfg.LogBuffer, textAnalyzer.GetStopWords(), nil, cfg.UseLogTime)
+	dashboard.SetSentimentHeatmapSource(func() string {
+		heatmap, _ := eng.GetSentimentHeatmap(context.Background(), engine.InsightsFilters{})
+		return heatmap
+	})
 
 	tuiModel := &simpleTuiModel{
 		formatDetector: formatDetector,

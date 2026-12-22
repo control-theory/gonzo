@@ -69,6 +69,11 @@ export interface HeatmapMinuteData {
   counts: Record<string, number>
 }
 
+export interface WordCount {
+  word: string
+  count: number
+}
+
 export interface InsightsParams {
   environments?: string[]
   clusters?: string[]

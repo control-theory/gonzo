@@ -395,12 +395,14 @@ All data updates in real-time via WebSocket, matching what you see in the TUI.
 | `d`            | Launch Dstl8.Lite GUI in browser          |
 | `Ctrl+f`       | Open severity filter modal                |
 | `Ctrl+k`       | Open Kubernetes filter modal (k8s mode)   |
+| `R`            | Reset all log filters (regex, search, severity, k8s) |
 | `f`            | Open fullscreen log viewer modal          |
 | `c`            | Toggle columns (Host/Service ↔ Namespace/Pod in k8s mode) |
 | `C`            | Configure visible columns (column picker) |
 | `r`            | Reset all data (manual reset)             |
 | `u` / `U`      | Cycle update intervals (forward/backward) |
 | `i`            | AI analysis (in detail view)              |
+| `H`            | Sentiment heatmap (by service, per minute) |
 | `m`            | Switch AI model (shows available models)  |
 | `?` / `h`      | Show help                                 |
 | `q` / `Ctrl+C` | Quit                                      |
