@@ -29,7 +29,7 @@ export function LogViewer({ refreshKey, filters, compact, fullHeight }: Props) {
       autoScrollRef.current = next
       if (next) {
         // Resuming: fetch fresh data and scroll to bottom
-        fetchLogs({ limit: 200, ...filters, search: filter || undefined })
+        fetchLogs({ limit: 200, ...filters, search: filter || filters?.search })
           .then((data) => {
             setLogs(data)
             requestAnimationFrame(() => {
@@ -47,7 +47,7 @@ export function LogViewer({ refreshKey, filters, compact, fullHeight }: Props) {
   useEffect(() => {
     // When paused (autoScroll off), don't fetch new data — only fetch on search change
     if (!autoScrollRef.current && !loading) return
-    fetchLogs({ limit: 200, ...filters, search: filter || undefined })
+    fetchLogs({ limit: 200, ...filters, search: filter || filters?.search })
       .then(setLogs)
       .catch(() => {})
       .finally(() => setLoading(false))

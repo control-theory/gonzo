@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 )
 
@@ -22,6 +24,7 @@ type PodLogStreamer struct {
 	cancel    context.CancelFunc
 	tailLines *int64
 	since     *int64
+	sinceTime time.Time // overrides since when set
 }
 
 // NewPodLogStreamer creates a new pod log streamer
@@ -33,6 +36,7 @@ func NewPodLogStreamer(
 	parentCtx context.Context,
 	tailLines *int64,
 	since *int64,
+	sinceTime time.Time,
 ) *PodLogStreamer {
 	ctx, cancel := context.WithCancel(parentCtx)
 	return &PodLogStreamer{
@@ -44,6 +48,7 @@ func NewPodLogStreamer(
 		cancel:    cancel,
 		tailLines: tailLines,
 		since:     since,
+		sinceTime: sinceTime,
 	}
 }
 
@@ -73,8 +78,10 @@ func (s *PodLogStreamer) streamLogs() {
 		opts.TailLines = s.tailLines
 	}
 
-	// Set since seconds if specified
-	if s.since != nil && *s.since > 0 {
+	// The API accepts only one of SinceTime and SinceSeconds
+	if !s.sinceTime.IsZero() {
+		opts.SinceTime = &metav1.Time{Time: s.sinceTime}
+	} else if s.since != nil && *s.since > 0 {
 		opts.SinceSeconds = s.since
 	}
 

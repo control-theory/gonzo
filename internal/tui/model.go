@@ -134,6 +134,7 @@ type DashboardModel struct {
 	k8sPodsOriginal    map[string]bool    // Original pod state (for ESC cancellation)
 	k8sActiveView      string             // "namespaces" or "pods"
 	k8sFilterActive    bool               // Whether K8s filtering is currently active
+	k8sFilterError     string             // Last failed K8s filter change, shown until the next key press
 	k8sSource          K8sSourceInterface // Reference to K8s source for listing namespaces/pods
 
 	// Charts data for rendering

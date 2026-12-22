@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { fetchHeatmap } from '../../api/client'
 import type { HeatmapMinuteData } from '../../api/types'
-import { SEVERITY_COLORS, SEVERITY_ORDER, severityColor, worstSeverity } from '../../lib/colors'
+import { HEATMAP_LEGEND, SEVERITY_COLORS, severityColor, worstSeverity } from '../../lib/colors'
 import { Card, CardHeader, CardTitle } from '../ui/Card'
 
 interface Props {
-  refreshKey: number
+  refreshKey: unknown // refetches when it changes
 }
 
 export function HeatmapPanel({ refreshKey }: Props) {
@@ -81,7 +81,7 @@ export function HeatmapPanel({ refreshKey }: Props) {
             })}
           </div>
           <div className="mt-2 flex gap-3 text-[10px] text-[var(--color-text-secondary)]">
-            {SEVERITY_ORDER.map((s) => (
+            {HEATMAP_LEGEND.map((s) => (
               <span key={s} className="flex items-center gap-1">
                 <span
                   className="inline-block h-2 w-2 rounded-full"

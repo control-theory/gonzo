@@ -12,6 +12,8 @@ import (
 
 // handleKeyPress processes keyboard input
 func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	m.k8sFilterError = ""
+
 	// HIGHEST PRIORITY: Filter input (must come before ANY other handlers)
 	if m.filterActive {
 		switch msg.String() {
@@ -1546,8 +1548,9 @@ func (m *DashboardModel) applyK8sSourceFilter() {
 			selectedPods = append(selectedPods, pod)
 		}
 	}
-	// Best effort: a failed filter update is not surfaced in the TUI yet.
-	_ = m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods)
+	if err := m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods); err != nil {
+		m.k8sFilterError = "Kubernetes filter not applied: " + err.Error()
+	}
 }
 
 // resetAllFilters clears the regex filter and search, re-enables every
@@ -1571,13 +1574,18 @@ func (m *DashboardModel) resetAllFilters() {
 	m.updateSeverityFilterActiveStatus()
 
 	if m.k8sFilterActive {
-		// Forget the selections: the filter modal reloads them when it opens
-		m.k8sNamespaces = nil
-		m.k8sPods = nil
-		m.k8sFilterActive = false
+		var err error
 		if m.k8sSource != nil {
-			// Best effort: a failed filter update is not surfaced in the TUI yet.
-			_ = m.k8sSource.ResetFilter()
+			err = m.k8sSource.ResetFilter()
+		}
+		if err != nil {
+			// The source still streams with the old filter, so keep showing it
+			m.k8sFilterError = "Kubernetes filter not reset: " + err.Error()
+		} else {
+			// Forget the selections: the filter modal reloads them when it opens
+			m.k8sNamespaces = nil
+			m.k8sPods = nil
+			m.k8sFilterActive = false
 		}
 	}
 

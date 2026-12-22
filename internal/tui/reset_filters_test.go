@@ -1,21 +1,26 @@
 package tui
 
 import (
+	"errors"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-type fakeK8sSource struct{ resets int }
+type fakeK8sSource struct {
+	resets int
+	err    error
+}
 
 func (f *fakeK8sSource) ListNamespaces() (map[string]bool, error)          { return nil, nil }
 func (f *fakeK8sSource) ListPods(map[string]bool) (map[string]bool, error) { return nil, nil }
-func (f *fakeK8sSource) UpdateFilter([]string, string, []string) error     { return nil }
+func (f *fakeK8sSource) UpdateFilter([]string, string, []string) error     { return f.err }
 func (f *fakeK8sSource) ResetFilter() error {
 	f.resets++
-	return nil
+	return f.err
 }
 
 func TestResetAllFiltersKey(t *testing.T) {
@@ -77,5 +82,33 @@ func TestResetFiltersIgnoredBehindModals(t *testing.T) {
 		if m.searchTerm != "ok" {
 			t.Errorf("%s: R cleared the filters behind the modal", name)
 		}
+	}
+}
+
+func TestFailedK8sFilterChangeIsShown(t *testing.T) {
+	m := NewDashboardModel(100, time.Second, "", "", nil, false, false)
+	m.width = 200
+	m.SetK8sSource(&fakeK8sSource{err: errors.New("no cluster")})
+	m.k8sNamespaces = map[string]bool{"shop": true}
+	m.k8sFilterActive = true
+
+	press := func(key tea.KeyMsg, want string) {
+		t.Helper()
+		m.handleKeyPress(key)
+		if !strings.Contains(m.renderStatusLine(), want) {
+			t.Errorf("status line lacks %q: %s", want, m.renderStatusLine())
+		}
+	}
+	press(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'R'}}, "not reset: no cluster")
+	if !m.k8sFilterActive || !m.k8sNamespaces["shop"] {
+		t.Error("failed reset cleared the filter that is still streaming")
+	}
+
+	m.showK8sFilterModal = true
+	press(tea.KeyMsg{Type: tea.KeyEnter}, "not applied: no cluster")
+
+	m.handleKeyPress(tea.KeyMsg{Type: tea.KeyTab})
+	if m.k8sFilterError != "" {
+		t.Error("error still shown after the next key press")
 	}
 }

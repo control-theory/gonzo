@@ -70,7 +70,9 @@ func (m *DashboardModel) renderStatusLine() string {
 	}
 
 	// Build center section (status/help text) - dynamically adjust based on width
-	if m.filterActive {
+	if m.k8sFilterError != "" {
+		statusText = m.k8sFilterError
+	} else if m.filterActive {
 		if narrow {
 			statusText = "Enter: Apply • ESC: Cancel"
 		} else {

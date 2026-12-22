@@ -17,7 +17,15 @@ export function severityColor(sev: string): string {
   return SEVERITY_COLORS[sev.toUpperCase()] || SEVERITY_COLORS.UNKNOWN
 }
 
-/** Most severe level with at least one log. */
+/** Levels a heatmap cell can show. */
+export const HEATMAP_LEGEND = [...SEVERITY_ORDER, 'UNKNOWN']
+
+/** Most severe level with at least one log; unrecognised levels rank below TRACE. */
 export function worstSeverity(counts: Record<string, number>): string {
-  return SEVERITY_ORDER.find((s) => (counts[s] || 0) > 0) ?? 'UNKNOWN'
+  const present = new Set(
+    Object.keys(counts)
+      .filter((s) => counts[s] > 0)
+      .map((s) => s.toUpperCase().replace(/^WARNING$/, 'WARN')),
+  )
+  return SEVERITY_ORDER.find((s) => present.has(s)) ?? 'UNKNOWN'
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { fetchSeverityHeatmap, fetchInsightsParams } from '../api/client'
 import type { SeverityHeatmap, InsightsParams } from '../api/types'
 import { useWebSocket } from '../hooks/useWebSocket'
-import { SEVERITY_ORDER, severityColor, worstSeverity } from '../lib/colors'
+import { HEATMAP_LEGEND, severityColor, worstSeverity } from '../lib/colors'
 import { HeatmapPanel } from '../components/panels/HeatmapPanel'
 
 const EMPTY_COLOR = 'var(--bg-tertiary)'
@@ -30,8 +30,6 @@ export function HeatmapPage() {
   const [containerWidth, setContainerWidth] = useState(0)
   const wsUpdate = useWebSocket()
   const initialLoadDone = useRef(false)
-  const [severityKey, setSeverityKey] = useState(0)
-  useEffect(() => setSeverityKey((k) => k + 1), [wsUpdate])
 
   // Fetch available dimensions once
   useEffect(() => {
@@ -192,7 +190,7 @@ export function HeatmapPage() {
       </div>
 
       <div style={{ marginBottom: 24 }}>
-        <HeatmapPanel refreshKey={severityKey} />
+        <HeatmapPanel refreshKey={wsUpdate} />
       </div>
 
       <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 12px' }}>
@@ -379,7 +377,7 @@ export function HeatmapPage() {
             borderTop: '1px solid var(--border)',
             flexWrap: 'wrap',
           }}>
-            {SEVERITY_ORDER.map((sev) => (
+            {HEATMAP_LEGEND.map((sev) => (
               <div key={sev} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{
                   width: 12,

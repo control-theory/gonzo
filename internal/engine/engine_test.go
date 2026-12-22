@@ -146,3 +146,22 @@ func TestQuerySummaryConcurrentWithIngest(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+func TestFilteredPatternsMineNewestEntries(t *testing.T) {
+	e := NewEngine(maxMinedEntries+10, nil, nil, false)
+	for i := range maxMinedEntries + 10 {
+		msg := "cache warmed"
+		if i < 10 {
+			msg = "oldest line dropped by the cap"
+		}
+		e.Ingest(tui.LogEntry{Severity: "INFO", Message: msg, Attributes: map[string]string{"service": "pay"}})
+	}
+	services := []string{"pay"}
+	groups, err := e.QueryPatterns(context.Background(), InsightsFilters{Services: &services})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || len(groups[0].Patterns) != 1 || groups[0].Patterns[0].Count != maxMinedEntries {
+		t.Errorf("patterns = %+v, want only the newest %d entries", groups, maxMinedEntries)
+	}
+}

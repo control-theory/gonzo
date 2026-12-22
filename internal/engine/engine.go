@@ -586,9 +586,6 @@ func (e *Engine) QuerySeverityHeatmap(_ context.Context, filters InsightsFilters
 
 // QueryPatterns returns drain3 patterns grouped by the specified dimension.
 func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]PatternGroup, error) {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
 	groupBy := filters.GroupBy
 	if groupBy == "" {
 		groupBy = "service"
@@ -601,9 +598,19 @@ func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]Pa
 
 	// Filtered views (a stream, a search, a time range) mine patterns from the
 	// matching entries; the pre-built instances only cover the whole buffer.
+	// Mining runs after the lock is released so it never stalls Ingest.
 	if hasEntryFilters(filters) {
-		return patternsFromEntries(e.filterEntries(filters), groupBy == "severity", limit), nil
+		e.mu.RLock()
+		entries := e.filterEntries(filters)
+		e.mu.RUnlock()
+		if len(entries) > maxMinedEntries {
+			entries = entries[len(entries)-maxMinedEntries:]
+		}
+		return patternsFromEntries(entries, groupBy == "severity", limit), nil
 	}
+
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 
 	// For severity grouping, use the pre-built drain3 instances
 	if groupBy == "severity" {
@@ -648,6 +655,11 @@ func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]Pa
 		Patterns:   items,
 	}}, nil
 }
+
+// maxMinedEntries bounds the work of one filtered pattern query, which every
+// open dashboard repeats each second.
+// shortcut: counts cover only the newest matches, cache per filter if that is too few.
+const maxMinedEntries = 5000
 
 // patternsFromEntries runs Drain over the given entries, as one group or per severity.
 func patternsFromEntries(entries []tui.LogEntry, bySeverity bool, limit int) []PatternGroup {
