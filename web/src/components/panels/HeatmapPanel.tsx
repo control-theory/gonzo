@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchHeatmap } from '../../api/client'
 import type { HeatmapMinuteData } from '../../api/types'
-import { SEVERITY_COLORS, SEVERITY_ORDER } from '../../lib/colors'
+import { SEVERITY_COLORS, SEVERITY_ORDER, severityColor, worstSeverity } from '../../lib/colors'
 import { Card, CardHeader, CardTitle } from '../ui/Card'
 
 interface Props {
@@ -43,7 +43,7 @@ export function HeatmapPanel({ refreshKey }: Props) {
       <CardHeader>
         <CardTitle>Severity Heatmap</CardTitle>
         <span className="text-xs text-[var(--color-text-secondary)]">
-          {minutes.length} min
+          Worst severity per minute · {minutes.length} min
         </span>
       </CardHeader>
       {minutes.length === 0 ? (
@@ -57,9 +57,7 @@ export function HeatmapPanel({ refreshKey }: Props) {
               const counts = minute.counts || {}
               const total = Object.values(counts).reduce((a, b) => a + b, 0)
               const opacity = Math.max(0.1, total / maxCount)
-              // Dominant severity determines color
-              const dominant = SEVERITY_ORDER.find((s) => (counts[s] || 0) > 0) || 'INFO'
-              const color = SEVERITY_COLORS[dominant] || SEVERITY_COLORS.UNKNOWN
+              const worst = worstSeverity(counts)
               const time = new Date(minute.timestamp * 1000)
               const label = `${time.getHours().toString().padStart(2, '0')}:${time.getMinutes().toString().padStart(2, '0')}`
               return (
@@ -68,10 +66,10 @@ export function HeatmapPanel({ refreshKey }: Props) {
                     className="w-2 rounded-sm"
                     style={{
                       height: 24,
-                      backgroundColor: color,
+                      backgroundColor: severityColor(worst),
                       opacity,
                     }}
-                    title={`${label}: ${total} logs`}
+                    title={`${label}: ${total} logs, worst ${worst}`}
                   />
                   {i % 10 === 0 && (
                     <span className="mt-1 text-[9px] text-[var(--color-text-secondary)]">
@@ -83,7 +81,7 @@ export function HeatmapPanel({ refreshKey }: Props) {
             })}
           </div>
           <div className="mt-2 flex gap-3 text-[10px] text-[var(--color-text-secondary)]">
-            {SEVERITY_ORDER.slice(0, 5).map((s) => (
+            {SEVERITY_ORDER.map((s) => (
               <span key={s} className="flex items-center gap-1">
                 <span
                   className="inline-block h-2 w-2 rounded-full"

@@ -13,6 +13,7 @@ import (
 // KubernetesLogSource is the main entry point for streaming kubernetes logs
 type KubernetesLogSource struct {
 	config   *Config
+	initial  Config // startup settings, restored by ResetFilter
 	watcher  *PodWatcher
 	lineChan chan string
 	ctx      context.Context
@@ -30,6 +31,7 @@ func NewKubernetesLogSource(config *Config) (*KubernetesLogSource, error) {
 
 	return &KubernetesLogSource{
 		config:   config,
+		initial:  *config,
 		lineChan: make(chan string, 1000),
 		ctx:      ctx,
 		cancel:   cancel,
@@ -171,6 +173,12 @@ func (s *KubernetesLogSource) UpdateFilter(namespaces []string, selector string,
 	log.Printf("Updated kubernetes filter - Namespaces: %v, Selector: %s, Pods: %d selected", namespaces, selector, len(podNames))
 
 	return nil
+}
+
+// ResetFilter returns to the namespaces and selector given at startup, with no
+// pod name filter, so pods created later are streamed too.
+func (s *KubernetesLogSource) ResetFilter() error {
+	return s.UpdateFilter(s.initial.Namespaces, s.initial.Selector, nil)
 }
 
 // ListNamespaces returns the list of available namespaces from the cluster

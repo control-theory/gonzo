@@ -83,3 +83,50 @@ func TestWords(t *testing.T) {
 		t.Fatalf("words = %+v, want 2 sorted by count", words)
 	}
 }
+
+func TestStreamFiltersMatchExactly(t *testing.T) {
+	eng := engine.NewEngine(100, nil, nil, false)
+	for _, l := range []tui.LogEntry{
+		{Severity: "INFO", Message: "charged card", Attributes: map[string]string{"service.name": "pay"}},
+		{Severity: "INFO", Message: "calling payment backend", Attributes: map[string]string{"service.name": "cart"}},
+		{Severity: "ERROR", Message: "pay down", Attributes: map[string]string{"k8s.namespace": "shop", "k8s.pod": "pay-1"}},
+		{Severity: "WARN", Message: "pay slow", Attributes: map[string]string{"source_file": "/var/log/a,b.log"}},
+	} {
+		l.Timestamp = time.Unix(1700000000, 0)
+		eng.Ingest(l)
+	}
+	srv := NewServer(eng, nil, "test", nil)
+
+	for query, want := range map[string]string{
+		"service=pay":                   "charged card",
+		"stream=cart":                   "calling payment backend",
+		"stream=shop/pay-1":             "pay down",
+		"stream=%2Fvar%2Flog%2Fa,b.log": "pay slow",
+	} {
+		var logs []engine.LogSample
+		getJSON(t, srv.handleLogs, "/api/logs?"+query, &logs)
+		if len(logs) != 1 || logs[0].Message != want {
+			t.Errorf("%s: logs = %+v, want only %q", query, logs, want)
+		}
+		var groups []engine.PatternGroup
+		getJSON(t, srv.handlePatterns, "/api/patterns?"+query, &groups)
+		if len(groups) != 1 || len(groups[0].Patterns) != 1 {
+			t.Errorf("%s: patterns = %+v, want one", query, groups)
+		}
+	}
+}
+
+func TestSeverityHeatmap(t *testing.T) {
+	srv := parityServer()
+	var got engine.SeverityHeatmap
+	getJSON(t, srv.handleSeverityHeatmap, "/api/severity-heatmap?group_by=namespace", &got)
+	if len(got.GroupValues) != 2 || len(got.Buckets) != 4 {
+		t.Fatalf("heatmap = %+v, want 2 namespaces and 4 buckets", got)
+	}
+	for _, b := range got.Buckets {
+		want := map[string]string{"shop": "ERROR", "infra": "INFO"}[b.GroupValue]
+		if len(b.Counts) != 1 || b.Counts[want] != 1 {
+			t.Errorf("%s: counts = %v, want one %s", b.GroupValue, b.Counts, want)
+		}
+	}
+}

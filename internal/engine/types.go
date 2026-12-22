@@ -16,6 +16,7 @@ type InsightsFilters struct {
 	Pods         *[]string `json:"pods,omitempty"`
 	Hosts        *[]string `json:"hosts,omitempty"`
 	Services     *[]string `json:"services,omitempty"`
+	Streams      *[]string `json:"streams,omitempty"`
 	Search       *string   `json:"search,omitempty"`
 	Regex        bool      `json:"regex,omitempty"` // treat Search as a regular expression
 	Severity     *string   `json:"severity,omitempty"`
@@ -38,19 +39,17 @@ type SeverityGroup struct {
 	Total      int            `json:"total"`
 }
 
-// SentimentBucket represents one time bucket of sentiment data for a group.
-type SentimentBucket struct {
-	Timestamp  int64   `json:"timestamp"`
-	GroupValue string  `json:"group_value"`
-	Sentiment  float64 `json:"sentiment"`
-	IsAnomaly  bool    `json:"is_anomaly,omitempty"`
-	LogCount   int     `json:"log_count"`
+// SeverityBucket holds the severity counts of one group in one second.
+type SeverityBucket struct {
+	Timestamp  int64          `json:"timestamp"`
+	GroupValue string         `json:"group_value"`
+	Counts     map[string]int `json:"counts"`
 }
 
-// SentimentData is the response format for sentiment queries.
-type SentimentData struct {
-	GroupValues []string          `json:"group_values"`
-	Buckets     []SentimentBucket `json:"buckets"`
+// SeverityHeatmap is the response format for the grouped severity heatmap.
+type SeverityHeatmap struct {
+	GroupValues []string         `json:"group_values"`
+	Buckets     []SeverityBucket `json:"buckets"`
 }
 
 // PatternItem represents a single log pattern.

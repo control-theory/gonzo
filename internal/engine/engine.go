@@ -534,26 +534,24 @@ func (e *Engine) QuerySeverityData(_ context.Context, filters InsightsFilters) (
 	return result, nil
 }
 
-// QuerySentimentData returns sentiment distribution derived from severity.
-func (e *Engine) QuerySentimentData(_ context.Context, filters InsightsFilters) (*SentimentData, error) {
+// QuerySeverityHeatmap returns per-second severity counts for each group_by value.
+func (e *Engine) QuerySeverityHeatmap(_ context.Context, filters InsightsFilters) (*SeverityHeatmap, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	filtered := e.filterEntries(filters)
 	groupBy := filters.GroupBy
 	if groupBy == "" {
 		groupBy = "service"
 	}
 
-	// Group entries by time bucket (1-second) and group_by dimension
 	type bucketKey struct {
 		second   int64
 		groupVal string
 	}
-	buckets := make(map[bucketKey][]float64)
+	buckets := make(map[bucketKey]map[string]int)
 	groupValueSet := make(map[string]bool)
 
-	for _, entry := range filtered {
+	for _, entry := range e.filterEntries(filters) {
 		groupVal := e.getGroupValue(entry, groupBy)
 		groupValueSet[groupVal] = true
 
@@ -561,40 +559,29 @@ func (e *Engine) QuerySentimentData(_ context.Context, filters InsightsFilters) 
 		if e.useLogTime && !entry.OrigTimestamp.IsZero() {
 			ts = entry.OrigTimestamp
 		}
-		sec := ts.Unix()
-
-		key := bucketKey{second: sec, groupVal: groupVal}
-		sentiment := severityToSentiment(entry.Severity)
-		buckets[key] = append(buckets[key], sentiment)
+		key := bucketKey{second: ts.Unix(), groupVal: groupVal}
+		if buckets[key] == nil {
+			buckets[key] = make(map[string]int)
+		}
+		buckets[key][entry.Severity]++
 	}
 
-	// Build response
 	groupValues := make([]string, 0, len(groupValueSet))
 	for gv := range groupValueSet {
 		groupValues = append(groupValues, gv)
 	}
 	sort.Strings(groupValues)
 
-	sentimentBuckets := make([]SentimentBucket, 0, len(buckets))
-	for key, sentiments := range buckets {
-		avg := 0.0
-		for _, s := range sentiments {
-			avg += s
-		}
-		avg /= float64(len(sentiments))
-
-		sentimentBuckets = append(sentimentBuckets, SentimentBucket{
+	result := make([]SeverityBucket, 0, len(buckets))
+	for key, counts := range buckets {
+		result = append(result, SeverityBucket{
 			Timestamp:  key.second,
 			GroupValue: key.groupVal,
-			Sentiment:  avg,
-			LogCount:   len(sentiments),
+			Counts:     counts,
 		})
 	}
 
-	return &SentimentData{
-		GroupValues: groupValues,
-		Buckets:     sentimentBuckets,
-	}, nil
+	return &SeverityHeatmap{GroupValues: groupValues, Buckets: result}, nil
 }
 
 // QueryPatterns returns drain3 patterns grouped by the specified dimension.
@@ -802,102 +789,6 @@ func (e *Engine) QuerySummary(_ context.Context, filters InsightsFilters) (strin
 	return result, nil
 }
 
-// GetSentimentHeatmap returns an ASCII heatmap of sentiment over time.
-func (e *Engine) GetSentimentHeatmap(_ context.Context, filters InsightsFilters) (string, error) {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
-	filtered := e.filterEntries(filters)
-	groupBy := filters.GroupBy
-	if groupBy == "" {
-		groupBy = "service"
-	}
-
-	// Build minute-by-group sentiment map
-	type cellKey struct {
-		minute   time.Time
-		groupVal string
-	}
-	cells := make(map[cellKey][]float64)
-	groupValueSet := make(map[string]bool)
-	var minTime, maxTime time.Time
-
-	for _, entry := range filtered {
-		groupVal := e.getGroupValue(entry, groupBy)
-		groupValueSet[groupVal] = true
-
-		ts := entry.Timestamp
-		if e.useLogTime && !entry.OrigTimestamp.IsZero() {
-			ts = entry.OrigTimestamp
-		}
-		minute := ts.Truncate(time.Minute)
-
-		if minTime.IsZero() || minute.Before(minTime) {
-			minTime = minute
-		}
-		if maxTime.IsZero() || minute.After(maxTime) {
-			maxTime = minute
-		}
-
-		key := cellKey{minute: minute, groupVal: groupVal}
-		cells[key] = append(cells[key], severityToSentiment(entry.Severity))
-	}
-
-	if len(cells) == 0 {
-		return "No data available for heatmap.", nil
-	}
-
-	// Build ASCII heatmap
-	groupValues := make([]string, 0, len(groupValueSet))
-	for gv := range groupValueSet {
-		groupValues = append(groupValues, gv)
-	}
-	sort.Strings(groupValues)
-
-	// Generate time columns (every 5 minutes)
-	var sb strings.Builder
-	sb.WriteString("Sentiment Heatmap (+ positive, . neutral, - negative)\n\n")
-
-	// Determine label width
-	maxLabelLen := 0
-	for _, gv := range groupValues {
-		if len(gv) > maxLabelLen {
-			maxLabelLen = len(gv)
-		}
-	}
-	if maxLabelLen > 20 {
-		maxLabelLen = 20
-	}
-
-	for _, gv := range groupValues {
-		label := gv
-		if len(label) > maxLabelLen {
-			label = label[:maxLabelLen]
-		}
-		fmt.Fprintf(&sb, "%-*s │", maxLabelLen, label)
-
-		// Walk through time buckets
-		t := minTime
-		for !t.After(maxTime) {
-			key := cellKey{minute: t, groupVal: gv}
-			if sentiments, ok := cells[key]; ok {
-				avg := 0.0
-				for _, s := range sentiments {
-					avg += s
-				}
-				avg /= float64(len(sentiments))
-				sb.WriteByte(sentimentToChar(avg))
-			} else {
-				sb.WriteByte(' ')
-			}
-			t = t.Add(time.Minute)
-		}
-		sb.WriteByte('\n')
-	}
-
-	return sb.String(), nil
-}
-
 // GetAnomalies detects anomalies in the log data.
 func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (string, error) {
 	e.mu.RLock()
@@ -960,45 +851,6 @@ func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (strin
 		if recentErrorRate > overallErrorRate*2 && recentErrors > 5 {
 			fmt.Fprintf(&sb, "## Error Spike Detected\n- Last 5 minutes: **%.1f%%** error rate (%d errors in %d logs)\n- Overall: **%.1f%%** error rate\n\n",
 				recentErrorRate, recentErrors, recentTotal, overallErrorRate)
-		}
-	}
-
-	// Check sentiment variance by service
-	type serviceStats struct {
-		sentiments []float64
-	}
-	serviceMap := make(map[string]*serviceStats)
-	for _, entry := range filtered {
-		svc := getServiceName(entry)
-		if svc == "" || svc == "unknown" {
-			continue
-		}
-		if serviceMap[svc] == nil {
-			serviceMap[svc] = &serviceStats{}
-		}
-		serviceMap[svc].sentiments = append(serviceMap[svc].sentiments, severityToSentiment(entry.Severity))
-	}
-
-	for svc, stats := range serviceMap {
-		if len(stats.sentiments) < 10 {
-			continue
-		}
-		mean := 0.0
-		for _, s := range stats.sentiments {
-			mean += s
-		}
-		mean /= float64(len(stats.sentiments))
-
-		variance := 0.0
-		for _, s := range stats.sentiments {
-			diff := s - mean
-			variance += diff * diff
-		}
-		variance /= float64(len(stats.sentiments))
-
-		if mean < -0.3 {
-			fmt.Fprintf(&sb, "## Negative Sentiment: %s\n- Mean sentiment: **%.2f** (%.0f logs)\n- Variance: %.2f\n\n",
-				svc, mean, float64(len(stats.sentiments)), variance)
 		}
 	}
 
@@ -1158,11 +1010,16 @@ func hasEntryFilters(f InsightsFilters) bool {
 	return (f.Search != nil && *f.Search != "") || (f.Severity != nil && *f.Severity != "") ||
 		f.Start != nil || f.End != nil ||
 		nonEmpty(f.Namespaces) || nonEmpty(f.Pods) || nonEmpty(f.Hosts) || nonEmpty(f.Services) ||
-		nonEmpty(f.Environments) || nonEmpty(f.Clusters) || nonEmpty(f.Deployments)
+		nonEmpty(f.Streams) || nonEmpty(f.Environments) || nonEmpty(f.Clusters) || nonEmpty(f.Deployments)
 }
 
 // matchesDimensionFilter checks if an entry matches the dimension filters.
 func (e *Engine) matchesDimensionFilter(entry tui.LogEntry, filters InsightsFilters) bool {
+	if filters.Streams != nil && len(*filters.Streams) > 0 {
+		if _, stream := streamOf(entry); !containsString(*filters.Streams, stream) {
+			return false
+		}
+	}
 	if filters.Namespaces != nil && len(*filters.Namespaces) > 0 {
 		ns := entry.Attributes["k8s.namespace"]
 		if !containsString(*filters.Namespaces, ns) {
@@ -1357,11 +1214,9 @@ func (e *Engine) updateServicesBySeverity(entry tui.LogEntry) {
 	}
 }
 
-// updateStreamTracking updates stream info for a log entry.
-func (e *Engine) updateStreamTracking(entry tui.LogEntry) {
-	// Determine source and stream from attributes
-	source := "stdin"
-	stream := "stdin"
+// streamOf derives the source and stream name of an entry from its attributes.
+func streamOf(entry tui.LogEntry) (source, stream string) {
+	source, stream = "stdin", "stdin"
 
 	if ns := entry.Attributes["k8s.namespace"]; ns != "" {
 		source = "k8s"
@@ -1378,6 +1233,12 @@ func (e *Engine) updateStreamTracking(entry tui.LogEntry) {
 		source = "file"
 		stream = filename
 	}
+	return source, stream
+}
+
+// updateStreamTracking updates stream info for a log entry.
+func (e *Engine) updateStreamTracking(entry tui.LogEntry) {
+	source, stream := streamOf(entry)
 
 	key := source + ":" + stream
 	if s, ok := e.streams[key]; ok {
@@ -1443,34 +1304,6 @@ func getServiceName(entry tui.LogEntry) string {
 		return "host:" + host
 	}
 	return "unknown"
-}
-
-func severityToSentiment(severity string) float64 {
-	switch strings.ToUpper(severity) {
-	case "FATAL", "CRITICAL":
-		return -1.0
-	case "ERROR":
-		return -0.6
-	case "WARN", "WARNING":
-		return 0.0
-	case "INFO":
-		return 0.5
-	case "DEBUG":
-		return 0.7
-	case "TRACE":
-		return 0.9
-	default:
-		return 0.0
-	}
-}
-
-func sentimentToChar(sentiment float64) byte {
-	if sentiment > 0.3 {
-		return '+'
-	} else if sentiment < -0.3 {
-		return '-'
-	}
-	return '.'
 }
 
 func containsString(slice []string, s string) bool {

@@ -85,7 +85,6 @@ ACTIONS:
   r              - Reset all data (manual reset)
   u/U            - Cycle update intervals (forward/backward)
   i              - Show comprehensive statistics modal
-  H              - Show sentiment heatmap (by service, per minute)
   i              - AI analysis (when viewing log details)
   y              - Copy log message (when viewing log details)
   Ctrl+y         - Copy full log entry + attributes + AI analysis (when viewing log details)

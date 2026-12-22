@@ -13,12 +13,11 @@ export const SEVERITY_COLORS: Record<string, string> = {
 
 export const SEVERITY_ORDER = ['FATAL', 'CRITICAL', 'ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE']
 
-// Heatmap gradient (negative → neutral → positive)
-export const HEATMAP_COLORS = [
-  '#7f1d1d', '#991b1b', '#b91c1c', '#dc2626', '#ef4444', '#f87171',
-  '#fbbf24', '#a3e635', '#4ade80', '#22c55e', '#16a34a', '#166534',
-]
-
 export function severityColor(sev: string): string {
   return SEVERITY_COLORS[sev.toUpperCase()] || SEVERITY_COLORS.UNKNOWN
+}
+
+/** Most severe level with at least one log. */
+export function worstSeverity(counts: Record<string, number>): string {
+  return SEVERITY_ORDER.find((s) => (counts[s] || 0) > 0) ?? 'UNKNOWN'
 }

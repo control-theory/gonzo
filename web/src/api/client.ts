@@ -3,7 +3,7 @@ import type {
   StatusInfo,
   StreamInfo,
   SeverityGroup,
-  SentimentData,
+  SeverityHeatmap,
   PatternGroup,
   ClassItem,
   LogSample,
@@ -20,6 +20,12 @@ export interface LogFilters {
   severity?: string
   namespace?: string
   pod?: string
+  stream?: string
+  host?: string
+  service?: string
+  deployment?: string
+  environment?: string
+  cluster?: string
   /** Unix seconds; only entries at or after this time */
   start?: number
 }
@@ -29,8 +35,10 @@ function filterParams(f?: LogFilters): URLSearchParams {
   if (f?.search) params.set('search', f.search)
   if (f?.search && f.regex) params.set('regex', '1')
   if (f?.severity) params.set('severity', f.severity)
-  if (f?.namespace) params.set('namespace', f.namespace)
-  if (f?.pod) params.set('pod', f.pod)
+  for (const dim of ['namespace', 'pod', 'stream', 'host', 'service', 'deployment', 'environment', 'cluster'] as const) {
+    const value = f?.[dim]
+    if (value) params.set(dim, value)
+  }
   if (f?.start) params.set('start', String(f.start))
   return params
 }
@@ -60,10 +68,8 @@ export async function fetchSeverity(opts?: { groupBy?: string; search?: string }
   return (await fetchJSON<SeverityGroup[] | null>(`/severity${q ? '?' + q : ''}`)) ?? []
 }
 
-export async function fetchSentiment(groupBy?: string): Promise<SentimentData> {
-  const q = groupBy ? `?group_by=${groupBy}` : ''
-  const data = await fetchJSON<SentimentData | null>(`/sentiment${q}`)
-  return data ?? { group_values: [], buckets: [] }
+export async function fetchSeverityHeatmap(groupBy: string): Promise<SeverityHeatmap> {
+  return fetchJSON<SeverityHeatmap>(`/severity-heatmap?group_by=${groupBy}`)
 }
 
 export async function fetchPatterns(opts?: LogFilters & { groupBy?: string }): Promise<PatternGroup[]> {

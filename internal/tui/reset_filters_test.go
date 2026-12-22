@@ -2,19 +2,19 @@ package tui
 
 import (
 	"regexp"
-	"slices"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-type fakeK8sSource struct{ namespaces, pods []string }
+type fakeK8sSource struct{ resets int }
 
 func (f *fakeK8sSource) ListNamespaces() (map[string]bool, error)          { return nil, nil }
 func (f *fakeK8sSource) ListPods(map[string]bool) (map[string]bool, error) { return nil, nil }
-func (f *fakeK8sSource) UpdateFilter(ns []string, _ string, pods []string) error {
-	f.namespaces, f.pods = ns, pods
+func (f *fakeK8sSource) UpdateFilter([]string, string, []string) error     { return nil }
+func (f *fakeK8sSource) ResetFilter() error {
+	f.resets++
 	return nil
 }
 
@@ -51,14 +51,31 @@ func TestResetAllFiltersKey(t *testing.T) {
 	if m.severityFilterActive || !m.severityFilter["ERROR"] {
 		t.Errorf("severity filter still active: %v", m.severityFilter)
 	}
-	if m.k8sFilterActive || !m.k8sNamespaces["infra"] || !m.k8sPods["shop/pay-1"] {
+	if m.k8sFilterActive || len(m.k8sNamespaces) != 0 || len(m.k8sPods) != 0 {
 		t.Errorf("k8s selection not reset: ns=%v pods=%v", m.k8sNamespaces, m.k8sPods)
 	}
-	slices.Sort(src.namespaces)
-	if !slices.Equal(src.namespaces, []string{"infra", "shop"}) || len(src.pods) != 3 {
-		t.Errorf("source filter = %v / %v, want every known namespace and pod", src.namespaces, src.pods)
+	if src.resets != 1 {
+		t.Errorf("source filter reset %d times, want 1", src.resets)
 	}
 	if len(m.logEntries) != len(m.allLogEntries) {
 		t.Errorf("view shows %d of %d entries after reset", len(m.logEntries), len(m.allLogEntries))
+	}
+}
+
+func TestResetFiltersIgnoredBehindModals(t *testing.T) {
+	for name, open := range map[string]func(*DashboardModel){
+		"log viewer":      func(m *DashboardModel) { m.showLogViewerModal = true },
+		"model selection": func(m *DashboardModel) { m.showModelSelectionModal = true },
+		"what's new":      func(m *DashboardModel) { m.showWhatsNewModal = true },
+		"k8s filter":      func(m *DashboardModel) { m.showK8sFilterModal = true },
+		"columns":         func(m *DashboardModel) { m.showColumnConfigModal = true },
+	} {
+		m := NewDashboardModel(100, time.Second, "", "", nil, false, false)
+		m.searchTerm = "ok"
+		open(m)
+		m.handleKeyPress(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'R'}})
+		if m.searchTerm != "ok" {
+			t.Errorf("%s: R cleared the filters behind the modal", name)
+		}
 	}
 }

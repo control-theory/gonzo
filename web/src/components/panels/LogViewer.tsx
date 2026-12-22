@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { fetchLogs } from '../../api/client'
+import type { LogFilters } from '../../api/client'
 import type { LogSample } from '../../api/types'
 import { severityColor } from '../../lib/colors'
 import { Card, CardHeader, CardTitle } from '../ui/Card'
@@ -7,12 +8,12 @@ import { Button } from '../ui/Button'
 
 interface Props {
   refreshKey: number
-  search?: string
+  filters?: LogFilters
   compact?: boolean
   fullHeight?: boolean
 }
 
-export function LogViewer({ refreshKey, search, compact, fullHeight }: Props) {
+export function LogViewer({ refreshKey, filters, compact, fullHeight }: Props) {
   const [logs, setLogs] = useState<LogSample[]>([])
   const [loading, setLoading] = useState(true)
   const [autoScroll, setAutoScroll] = useState(true)
@@ -21,8 +22,6 @@ export function LogViewer({ refreshKey, search, compact, fullHeight }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
   const autoScrollRef = useRef(true)
 
-  // Combine external search with local filter
-  const combinedSearch = [search, filter].filter(Boolean).join(' ') || undefined
 
   const toggleAutoScroll = useCallback(() => {
     setAutoScroll((prev) => {
@@ -30,7 +29,7 @@ export function LogViewer({ refreshKey, search, compact, fullHeight }: Props) {
       autoScrollRef.current = next
       if (next) {
         // Resuming: fetch fresh data and scroll to bottom
-        fetchLogs({ limit: 200, search: combinedSearch })
+        fetchLogs({ limit: 200, ...filters, search: filter || undefined })
           .then((data) => {
             setLogs(data)
             requestAnimationFrame(() => {
@@ -43,16 +42,16 @@ export function LogViewer({ refreshKey, search, compact, fullHeight }: Props) {
       }
       return next
     })
-  }, [combinedSearch])
+  }, [filters, filter])
 
   useEffect(() => {
     // When paused (autoScroll off), don't fetch new data — only fetch on search change
     if (!autoScrollRef.current && !loading) return
-    fetchLogs({ limit: 200, search: combinedSearch })
+    fetchLogs({ limit: 200, ...filters, search: filter || undefined })
       .then(setLogs)
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [refreshKey, combinedSearch])
+  }, [refreshKey, filters, filter])
 
   useEffect(() => {
     if (autoScrollRef.current && listRef.current) {

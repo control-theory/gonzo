@@ -254,7 +254,6 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.showModal {
 			m.showModal = false
 			m.modalContent = ""
-			m.modalTitle = ""
 			// Reset viewport scroll position for next modal
 			m.infoViewport.GotoTop()
 			m.chatViewport.GotoTop()
@@ -357,7 +356,7 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case "R":
 		// Reset every log filter: regex, search, severity and Kubernetes
-		if !m.showModal && !m.filterActive && !m.searchActive && !m.showSeverityFilterModal && !m.showK8sFilterModal && !m.showHelp && !m.showPatternsModal && !m.showStatsModal && !m.showCountsModal && !m.showColumnConfigModal {
+		if !m.showModal && !m.filterActive && !m.searchActive && !m.showSeverityFilterModal && !m.showK8sFilterModal && !m.showHelp && !m.showPatternsModal && !m.showStatsModal && !m.showCountsModal && !m.showColumnConfigModal && !m.showLogViewerModal && !m.showModelSelectionModal && !m.showWhatsNewModal {
 			m.resetAllFilters()
 			return m, nil
 		}
@@ -394,13 +393,6 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// Toggle statistics modal
 		if !m.showModal && !m.filterActive && !m.searchActive && !m.showHelp && !m.showPatternsModal && !m.showModelSelectionModal && !m.showSeverityFilterModal {
 			m.showStatsModal = !m.showStatsModal
-			return m, nil
-		}
-
-	case "H":
-		// Sentiment heatmap
-		if !m.showModal && !m.filterActive && !m.searchActive && !m.showHelp && !m.showPatternsModal && !m.showSeverityFilterModal && !m.showStatsModal && !m.showCountsModal && m.sentimentHeatmap != nil {
-			m.openSentimentHeatmap()
 			return m, nil
 		}
 
@@ -1206,7 +1198,6 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			case "escape", "esc": // escape to close modal (only if not in chat mode)
 				m.showModal = false
 				m.modalContent = ""
-				m.modalTitle = ""
 				m.currentLogEntry = nil // Clear current log entry when closing modal
 				// Reset viewport scroll position for next modal
 				m.infoViewport.GotoTop()
@@ -1253,7 +1244,6 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			case "escape", "esc":
 				m.showModal = false
 				m.modalContent = ""
-				m.modalTitle = ""
 				return m, nil
 			}
 
@@ -1561,7 +1551,7 @@ func (m *DashboardModel) applyK8sSourceFilter() {
 }
 
 // resetAllFilters clears the regex filter and search, re-enables every
-// severity, and selects every known namespace and pod again.
+// severity, and returns Kubernetes streaming to its startup scope.
 func (m *DashboardModel) resetAllFilters() {
 	m.filterActive = false
 	m.searchActive = false
@@ -1581,14 +1571,14 @@ func (m *DashboardModel) resetAllFilters() {
 	m.updateSeverityFilterActiveStatus()
 
 	if m.k8sFilterActive {
-		for ns := range m.k8sNamespaces {
-			m.k8sNamespaces[ns] = true
-		}
-		for pod := range m.k8sPods {
-			m.k8sPods[pod] = true
-		}
+		// Forget the selections: the filter modal reloads them when it opens
+		m.k8sNamespaces = nil
+		m.k8sPods = nil
 		m.k8sFilterActive = false
-		m.applyK8sSourceFilter()
+		if m.k8sSource != nil {
+			// Best effort: a failed filter update is not surfaced in the TUI yet.
+			_ = m.k8sSource.ResetFilter()
+		}
 	}
 
 	m.updateFilteredView()

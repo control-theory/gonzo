@@ -33,17 +33,15 @@ export interface SeverityGroup {
   total: number
 }
 
-export interface SentimentBucket {
+export interface SeverityBucket {
   timestamp: number
   group_value: string
-  sentiment: number
-  is_anomaly?: boolean
-  log_count: number
+  counts: Record<string, number>
 }
 
-export interface SentimentData {
+export interface SeverityHeatmap {
   group_values: string[]
-  buckets: SentimentBucket[]
+  buckets: SeverityBucket[]
 }
 
 export interface PatternItem {

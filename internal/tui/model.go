@@ -24,6 +24,7 @@ type K8sSourceInterface interface {
 	ListNamespaces() (map[string]bool, error)
 	ListPods(selectedNamespaces map[string]bool) (map[string]bool, error)
 	UpdateFilter(namespaces []string, selector string, podNames []string) error
+	ResetFilter() error
 }
 
 // Section represents different dashboard sections
@@ -236,9 +237,6 @@ type DashboardModel struct {
 
 	// Web dashboard
 	webPort int // Port for the Dstl8 Lite web dashboard (for browser open shortcut)
-
-	sentimentHeatmap func() string // renders the sentiment heatmap text (set by the app)
-	modalTitle       string        // header of the single-content modal; empty means "Top Values"
 
 	// What's New modal
 	showWhatsNewModal     bool
@@ -514,22 +512,6 @@ func (m *DashboardModel) SetVersionChecker(checker *versioncheck.Checker) {
 // SetWebPort sets the web dashboard port for the browser open shortcut
 func (m *DashboardModel) SetWebPort(port int) {
 	m.webPort = port
-}
-
-// SetSentimentHeatmapSource sets the function that renders the sentiment heatmap ('H')
-func (m *DashboardModel) SetSentimentHeatmapSource(fn func() string) {
-	m.sentimentHeatmap = fn
-}
-
-// openSentimentHeatmap shows the sentiment heatmap in the single-content modal
-func (m *DashboardModel) openSentimentHeatmap() {
-	m.modalTitle = "Sentiment Heatmap"
-	m.modalContent = m.sentimentHeatmap() +
-		"\nOne column per minute, one row per service.\n" +
-		"+ mostly INFO/DEBUG   . mixed or WARN   - mostly ERROR/FATAL\n"
-	m.currentLogEntry = nil
-	m.infoViewport.GotoTop()
-	m.showModal = true
 }
 
 // SetChatPaneVisible sets whether the chat pane is visible in the log detail modal

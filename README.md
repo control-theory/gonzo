@@ -90,7 +90,7 @@ Hit `d` from any Gonzo view to launch Dstl8.Lite - a local GUI that streams the 
 - **Embedded React UI** - Full web dashboard served directly from the Gonzo binary (no external dependencies)
 - **Real-time updates** - WebSocket-powered live streaming with 1-second refresh
 - **Severity distribution** - Interactive time-series severity charts with stream-level filtering
-- **Sentiment heatmap** - Color-coded heatmap visualization grouped by pod, namespace, service, host, or deployment
+- **Severity heatmap** - Heatmap colored by the worst severity in each cell, grouped by pod, namespace, service, host, or deployment
 - **Pattern analysis** - Drain3-powered log pattern detection and classification
 - **Log viewer** - Searchable, auto-scrolling log viewer with click-to-expand details
 - **Source browser** - Explore log sources with dimension breakdowns
@@ -366,7 +366,7 @@ gonzo -f application.log --web-disabled
 The dashboard includes:
 - **Workspaces** - Overview of all active log streams with sparkline previews
 - **Stream Details** - Severity distribution, top attributes, pattern analysis, and live log viewer per stream
-- **Sentiment Heatmap** - Real-time heatmap grouped by pod, namespace, service, host, or deployment with auto-detection of available dimensions
+- **Severity Heatmap** - Real-time heatmap grouped by pod, namespace, service, host, or deployment with auto-detection of available dimensions
 - **Sources** - Browse log sources with dimension breakdowns
 
 All data updates in real-time via WebSocket, matching what you see in the TUI.
@@ -402,7 +402,6 @@ All data updates in real-time via WebSocket, matching what you see in the TUI.
 | `r`            | Reset all data (manual reset)             |
 | `u` / `U`      | Cycle update intervals (forward/backward) |
 | `i`            | AI analysis (in detail view)              |
-| `H`            | Sentiment heatmap (by service, per minute) |
 | `m`            | Switch AI model (shows available models)  |
 | `?` / `h`      | Show help                                 |
 | `q` / `Ctrl+C` | Quit                                      |

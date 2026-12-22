@@ -1,25 +1,26 @@
 import { useEffect, useState } from 'react'
 import { fetchPatterns } from '../../api/client'
+import type { LogFilters } from '../../api/client'
 import type { PatternGroup } from '../../api/types'
 import { SeverityBadge } from '../ui/SeverityBadge'
 import { Card, CardHeader, CardTitle } from '../ui/Card'
 
 interface Props {
   refreshKey: number
-  search?: string
+  filters?: LogFilters
 }
 
-export function PatternAnalysis({ refreshKey, search }: Props) {
+export function PatternAnalysis({ refreshKey, filters }: Props) {
   const [data, setData] = useState<PatternGroup[]>([])
   const [loading, setLoading] = useState(true)
   const [bySeverity, setBySeverity] = useState(false)
 
   useEffect(() => {
-    fetchPatterns({ search, groupBy: bySeverity ? 'severity' : undefined })
+    fetchPatterns({ ...filters, groupBy: bySeverity ? 'severity' : undefined })
       .then(setData)
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [refreshKey, search, bySeverity])
+  }, [refreshKey, filters, bySeverity])
 
   const allPatterns = data.flatMap((g) =>
     g.patterns.map((p) => ({ ...p, group: g.group_value }))

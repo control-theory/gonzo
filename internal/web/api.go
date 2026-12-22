@@ -46,9 +46,9 @@ func (s *Server) handleSeverity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, data)
 }
 
-func (s *Server) handleSentiment(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSeverityHeatmap(w http.ResponseWriter, r *http.Request) {
 	filters := parseFilters(r)
-	data, err := s.engine.QuerySentimentData(r.Context(), filters)
+	data, err := s.engine.QuerySeverityHeatmap(r.Context(), filters)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -218,6 +218,19 @@ func parseFilters(r *http.Request) engine.InsightsFilters {
 	}
 	if vals := splitParam(q["pod"]); len(vals) > 0 {
 		filters.Pods = &vals
+	}
+	// Repeat these for several values; names such as file paths may contain commas
+	for param, target := range map[string]**[]string{
+		"stream":      &filters.Streams,
+		"host":        &filters.Hosts,
+		"service":     &filters.Services,
+		"deployment":  &filters.Deployments,
+		"environment": &filters.Environments,
+		"cluster":     &filters.Clusters,
+	} {
+		if vals := q[param]; len(vals) > 0 {
+			*target = &vals
+		}
 	}
 	if vals := q["severity"]; len(vals) > 0 {
 		if v := strings.Join(vals, ","); v != "" {

@@ -41,7 +41,7 @@ func (s *Server) Start(ctx context.Context, port int) error {
 	// API endpoints
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	mux.HandleFunc("GET /api/severity", s.handleSeverity)
-	mux.HandleFunc("GET /api/sentiment", s.handleSentiment)
+	mux.HandleFunc("GET /api/severity-heatmap", s.handleSeverityHeatmap)
 	mux.HandleFunc("GET /api/patterns", s.handlePatterns)
 	mux.HandleFunc("GET /api/classes", s.handleClasses)
 	mux.HandleFunc("GET /api/logs", s.handleLogs)
