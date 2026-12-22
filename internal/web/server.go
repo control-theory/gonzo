@@ -41,7 +41,7 @@ func (s *Server) Start(ctx context.Context, port int) error {
 	// API endpoints
 	mux.HandleFunc("GET /api/status", s.handleStatus)
 	mux.HandleFunc("GET /api/severity", s.handleSeverity)
-	mux.HandleFunc("GET /api/sentiment", s.handleSentiment)
+	mux.HandleFunc("GET /api/severity-heatmap", s.handleSeverityHeatmap)
 	mux.HandleFunc("GET /api/patterns", s.handlePatterns)
 	mux.HandleFunc("GET /api/classes", s.handleClasses)
 	mux.HandleFunc("GET /api/logs", s.handleLogs)
@@ -52,6 +52,7 @@ func (s *Server) Start(ctx context.Context, port int) error {
 	mux.HandleFunc("GET /api/insights-params", s.handleInsightsParams)
 	mux.HandleFunc("GET /api/severity-history", s.handleSeverityTimeSeries)
 	mux.HandleFunc("GET /api/top-attributes", s.handleTopAttributes)
+	mux.HandleFunc("GET /api/words", s.handleWords)
 	mux.HandleFunc("GET /api/releases", s.handleReleases)
 
 	// WebSocket endpoint

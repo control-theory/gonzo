@@ -46,9 +46,9 @@ func (s *Server) handleSeverity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, data)
 }
 
-func (s *Server) handleSentiment(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSeverityHeatmap(w http.ResponseWriter, r *http.Request) {
 	filters := parseFilters(r)
-	data, err := s.engine.QuerySentimentData(r.Context(), filters)
+	data, err := s.engine.QuerySeverityHeatmap(r.Context(), filters)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -210,6 +210,28 @@ func parseFilters(r *http.Request) engine.InsightsFilters {
 	if v := q.Get("search"); v != "" {
 		filters.Search = &v
 	}
+	if v := q.Get("regex"); v == "1" || v == "true" {
+		filters.Regex = true
+	}
+	if vals := splitParam(q["namespace"]); len(vals) > 0 {
+		filters.Namespaces = &vals
+	}
+	if vals := splitParam(q["pod"]); len(vals) > 0 {
+		filters.Pods = &vals
+	}
+	// Repeat these for several values; names such as file paths may contain commas
+	for param, target := range map[string]**[]string{
+		"stream":      &filters.Streams,
+		"host":        &filters.Hosts,
+		"service":     &filters.Services,
+		"deployment":  &filters.Deployments,
+		"environment": &filters.Environments,
+		"cluster":     &filters.Clusters,
+	} {
+		if vals := q[param]; len(vals) > 0 {
+			*target = &vals
+		}
+	}
 	if vals := q["severity"]; len(vals) > 0 {
 		if v := strings.Join(vals, ","); v != "" {
 			filters.Severity = &v
@@ -222,6 +244,27 @@ func parseFilters(r *http.Request) engine.InsightsFilters {
 	}
 
 	return filters
+}
+
+// splitParam accepts repeated and comma-separated query values.
+func splitParam(vals []string) []string {
+	var out []string
+	for _, v := range vals {
+		for _, part := range strings.Split(v, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
+}
+
+func (s *Server) handleWords(w http.ResponseWriter, r *http.Request) {
+	limit := 20
+	if l, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && l > 0 {
+		limit = l
+	}
+	writeJSON(w, s.engine.GetTopWords(limit))
 }
 
 func (s *Server) handleReleases(w http.ResponseWriter, _ *http.Request) {

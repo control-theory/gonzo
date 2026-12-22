@@ -9,25 +9,26 @@ import {
   Legend,
 } from 'recharts'
 import { fetchSeverityHistory } from '../../api/client'
+import type { LogFilters } from '../../api/client'
 import type { SeverityTimePoint } from '../../api/types'
 import { SEVERITY_COLORS, SEVERITY_ORDER } from '../../lib/colors'
 import { Card, CardHeader, CardTitle } from '../ui/Card'
 
 interface Props {
   refreshKey: number
-  search?: string
+  filters?: LogFilters
 }
 
-export function SeverityDistribution({ refreshKey, search }: Props) {
+export function SeverityDistribution({ refreshKey, filters }: Props) {
   const [data, setData] = useState<SeverityTimePoint[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchSeverityHistory(search ? { search } : undefined)
+    fetchSeverityHistory(filters)
       .then(setData)
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [refreshKey, search])
+  }, [refreshKey, filters])
 
   if (loading) {
     return (

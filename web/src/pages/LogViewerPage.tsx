@@ -9,8 +9,9 @@ import {
   Legend,
   CartesianGrid,
 } from 'recharts'
-import { fetchSeverityHistory, fetchLogs } from '../api/client'
-import type { LogSample } from '../api/types'
+import { fetchSeverityHistory, fetchLogs, fetchInsightsParams } from '../api/client'
+import type { LogFilters } from '../api/client'
+import type { LogSample, InsightsParams } from '../api/types'
 import { SEVERITY_COLORS, SEVERITY_ORDER, severityColor } from '../lib/colors'
 import { useWebSocket } from '../hooks/useWebSocket'
 
@@ -33,6 +34,35 @@ function formatTimestamp(ts: number): string {
   return `${mo}/${day} ${h}:${m}:${s}`
 }
 
+const TIME_RANGES = [
+  { label: 'All', seconds: 0 },
+  { label: 'Last 5m', seconds: 300 },
+  { label: 'Last 15m', seconds: 900 },
+  { label: 'Last 30m', seconds: 1800 },
+  { label: 'Last 60m', seconds: 3600 },
+]
+
+const selectStyle: React.CSSProperties = {
+  height: 32,
+  padding: '0 8px',
+  fontSize: 12,
+  border: '1px solid var(--border)',
+  borderRadius: 6,
+  background: 'var(--bg-card)',
+  color: 'var(--text-primary)',
+  outline: 'none',
+  maxWidth: 160,
+}
+
+function isValidRegex(s: string): boolean {
+  try {
+    new RegExp(s)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Stable identity for a log entry (timestamp + first 80 chars of message) */
 function logKey(log: LogSample): string {
   return `${log.timestamp}:${log.message.slice(0, 80)}`
@@ -51,6 +81,16 @@ export function LogViewerPage() {
   const wsUpdate = useWebSocket()
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null)
   const [severityFilter, setSeverityFilter] = useState<Set<string>>(new Set())
+  const [regex, setRegex] = useState(false)
+  const [namespace, setNamespace] = useState('')
+  const [pod, setPod] = useState('')
+  const [rangeSeconds, setRangeSeconds] = useState(0)
+  const [params, setParams] = useState<InsightsParams | null>(null)
+
+  // Namespace/pod choices come from what has been seen so far
+  useEffect(() => {
+    fetchInsightsParams().then(setParams).catch(() => {})
+  }, [wsUpdate])
 
   // Debounced search
   const handleSearchInput = useCallback((val: string) => {
@@ -61,11 +101,34 @@ export function LogViewerPage() {
 
   // Build fetch opts
   const severityParam = severityFilter.size > 0 ? Array.from(severityFilter).join(',') : undefined
+  const regexInvalid = regex && search !== '' && !isValidRegex(search)
+  const filters = (): LogFilters => ({
+    search: search || undefined,
+    regex,
+    namespace: namespace || undefined,
+    pod: pod || undefined,
+    start: rangeSeconds ? Math.floor(Date.now() / 1000) - rangeSeconds : undefined,
+  })
+  const filterKey = `${search}|${regex}|${namespace}|${pod}|${rangeSeconds}`
+  const anyFilter = searchInput !== '' || regex || namespace !== '' || pod !== '' || rangeSeconds !== 0 || severityFilter.size > 0
+
+  const resetFilters = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    setSearchInput('')
+    setSearch('')
+    setRegex(false)
+    setNamespace('')
+    setPod('')
+    setRangeSeconds(0)
+    setSeverityFilter(new Set())
+  }, [])
+  const namespaces = [...(params?.namespaces ?? [])].sort()
+  const pods = [...(params?.pods ?? [])].sort()
 
   // Fetch chart data — only when not paused
   useEffect(() => {
     if (pausedRef.current) return
-    fetchSeverityHistory(search ? { search } : undefined)
+    fetchSeverityHistory(filters())
       .then((data) => {
         const mapped = data.map((point) => {
           const d = new Date(point.timestamp * 1000)
@@ -81,16 +144,16 @@ export function LogViewerPage() {
         setChartData(mapped)
       })
       .catch(() => {})
-  }, [wsUpdate, search]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wsUpdate, filterKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch logs — only when not paused
   useEffect(() => {
     if (pausedRef.current) return
-    fetchLogs({ limit: 500, search: search || undefined, severity: severityParam })
+    fetchLogs({ ...filters(), limit: 500, severity: severityParam })
       .then(setLogs)
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [wsUpdate, search, severityParam]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wsUpdate, filterKey, severityParam]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-scroll when not paused
   useEffect(() => {
@@ -199,16 +262,17 @@ export function LogViewerPage() {
             </svg>
             <input
               type="text"
-              placeholder="Search logs..."
+              placeholder={regex ? 'Regex, e.g. timeout|refused' : 'Search logs...'}
               value={searchInput}
               onChange={(e) => handleSearchInput(e.target.value)}
+              title={regexInvalid ? 'Invalid regex: matching as plain text' : undefined}
               style={{
                 width: 220,
                 height: 32,
                 paddingLeft: 28,
                 paddingRight: 8,
                 fontSize: 12,
-                border: '1px solid var(--border)',
+                border: `1px solid ${regexInvalid ? '#dc2626' : 'var(--border)'}`,
                 borderRadius: 6,
                 background: 'var(--bg-card)',
                 color: 'var(--text-primary)',
@@ -216,6 +280,63 @@ export function LogViewerPage() {
               }}
             />
           </div>
+          {/* Regex toggle */}
+          <button
+            onClick={() => setRegex((r) => !r)}
+            title="Treat search as a regular expression"
+            aria-pressed={regex}
+            style={{
+              height: 32,
+              padding: '0 8px',
+              fontSize: 12,
+              fontFamily: 'monospace',
+              border: '1px solid var(--border)',
+              borderRadius: 6,
+              background: regex ? 'var(--accent-blue)' : 'var(--bg-card)',
+              color: regex ? '#fff' : 'var(--text-muted)',
+              cursor: 'pointer',
+            }}
+          >
+            .*
+          </button>
+          {/* Kubernetes filters, only when k8s logs have been seen */}
+          {namespaces.length > 0 && (
+            <select aria-label="Namespace" value={namespace} onChange={(e) => setNamespace(e.target.value)} style={selectStyle}>
+              <option value="">All namespaces</option>
+              {namespaces.map((ns) => <option key={ns} value={ns}>{ns}</option>)}
+            </select>
+          )}
+          {pods.length > 0 && (
+            <select aria-label="Pod" value={pod} onChange={(e) => setPod(e.target.value)} style={selectStyle}>
+              <option value="">All pods</option>
+              {pods.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          )}
+          {/* Time range within the in-memory window */}
+          <select aria-label="Time range" value={rangeSeconds} onChange={(e) => setRangeSeconds(Number(e.target.value))} style={selectStyle}>
+            {TIME_RANGES.map((r) => <option key={r.seconds} value={r.seconds}>{r.label}</option>)}
+          </select>
+          {/* Clear every filter at once */}
+          {anyFilter && (
+            <button
+              onClick={resetFilters}
+              title="Clear search, regex, namespace, pod, time range and severity filters"
+              style={{
+                height: 32,
+                padding: '0 10px',
+                fontSize: 11,
+                fontWeight: 600,
+                border: '1px solid var(--border)',
+                borderRadius: 6,
+                background: 'var(--bg-card)',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Reset filters
+            </button>
+          )}
           {/* Live / Paused toggle */}
           <button
             onClick={togglePaused}

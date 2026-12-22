@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { ErrorBoundary } from '../components/ui/ErrorBoundary'
 import { MobiusChat } from '../components/layout/MobiusChat'
 import { SeverityDistribution } from '../components/panels/SeverityDistribution'
@@ -6,6 +6,7 @@ import { PatternAnalysis } from '../components/panels/PatternAnalysis'
 import { LogViewer } from '../components/panels/LogViewer'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { fetchStatus } from '../api/client'
+import type { LogFilters } from '../api/client'
 import type { StatusInfo } from '../api/types'
 
 interface Props {
@@ -33,7 +34,8 @@ export function StreamDetailsPage({ dimensionType, dimensionValue }: Props) {
     if (wsUpdate) setRefreshKey((k) => k + 1)
   }, [wsUpdate])
 
-  const search = dimensionValue
+  // dimensionType is the filter name: stream, host, service, namespace, pod, ...
+  const filters = useMemo<LogFilters>(() => ({ [dimensionType]: dimensionValue }), [dimensionType, dimensionValue])
 
   return (
     <div className="page-content" style={{ paddingBottom: 24 }}>
@@ -69,7 +71,7 @@ export function StreamDetailsPage({ dimensionType, dimensionValue }: Props) {
           {/* Severity distribution (real-time stacked bar chart) */}
           <div style={{ marginBottom: 24 }}>
             <ErrorBoundary name="Log Severity">
-              <SeverityDistribution refreshKey={refreshKey} search={search} />
+              <SeverityDistribution refreshKey={refreshKey} filters={filters} />
             </ErrorBoundary>
           </div>
 
@@ -125,12 +127,12 @@ export function StreamDetailsPage({ dimensionType, dimensionValue }: Props) {
             <div style={{ padding: 0 }}>
               {activeTab === 'patterns' && (
                 <ErrorBoundary name="Patterns">
-                  <PatternAnalysis refreshKey={refreshKey} search={search} />
+                  <PatternAnalysis refreshKey={refreshKey} filters={filters} />
                 </ErrorBoundary>
               )}
               {activeTab === 'logs' && (
                 <ErrorBoundary name="Log Viewer">
-                  <LogViewer refreshKey={refreshKey} search={search} />
+                  <LogViewer refreshKey={refreshKey} filters={filters} />
                 </ErrorBoundary>
               )}
             </div>

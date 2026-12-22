@@ -5,9 +5,9 @@ import { SourcesSection } from '../components/panels/SourcesSection'
 import { SeverityDistribution } from '../components/panels/SeverityDistribution'
 import { LogViewer } from '../components/panels/LogViewer'
 import { useWebSocket } from '../hooks/useWebSocket'
-import { fetchStatus, fetchTopAttributes } from '../api/client'
+import { fetchStatus, fetchTopAttributes, fetchWords } from '../api/client'
 import { upsellURL } from '../lib/constants'
-import type { StatusInfo, AttributeEntry } from '../api/types'
+import type { StatusInfo, AttributeEntry, WordCount } from '../api/types'
 
 interface Props {
   onOpenStream?: (dimensionType: string, dimensionValue: string) => void
@@ -32,6 +32,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
 export function WorkspaceDetailsPage({ onOpenStream }: Props) {
   const [status, setStatus] = useState<StatusInfo | null>(null)
   const [attributes, setAttributes] = useState<AttributeEntry[]>([])
+  const [words, setWords] = useState<WordCount[]>([])
   const [refreshKey, setRefreshKey] = useState(0)
   const [logModalOpen, setLogModalOpen] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -52,6 +53,7 @@ export function WorkspaceDetailsPage({ onOpenStream }: Props) {
 
   const loadAttributes = useCallback(() => {
     fetchTopAttributes(5).then(setAttributes).catch(() => {})
+    fetchWords(10).then(setWords).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -214,6 +216,41 @@ export function WorkspaceDetailsPage({ onOpenStream }: Props) {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* ── Top Words ── */}
+          {words.length > 0 && (
+            <div style={{
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius)',
+              marginBottom: 24,
+              padding: '12px 20px',
+            }}>
+              <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 10px' }}>
+                Top Words
+              </h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {words.map((w) => (
+                  <span
+                    key={w.word}
+                    style={{
+                      fontSize: 12,
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg-tertiary)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {w.word}
+                    <span style={{ marginLeft: 6, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                      {w.count.toLocaleString()}
+                    </span>
+                  </span>
+                ))}
+              </div>
             </div>
           )}
 

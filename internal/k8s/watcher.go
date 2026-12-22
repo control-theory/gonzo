@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"sync"
 	"time"
 
@@ -30,6 +31,7 @@ type PodWatcher struct {
 	wg         sync.WaitGroup
 	tailLines  *int64
 	since      *int64
+	resumeFrom map[string]time.Time // when an earlier watcher stopped each stream; set before Start
 }
 
 // NewPodWatcher creates a new pod watcher
@@ -180,6 +182,19 @@ func (w *PodWatcher) shouldWatchPod(pod *corev1.Pod) bool {
 	return true
 }
 
+// resumePoints returns when each stream known so far stopped, taking now for the
+// running ones, so that a replacement watcher does not stream old lines again.
+func (w *PodWatcher) resumePoints(now time.Time) map[string]time.Time {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	points := make(map[string]time.Time, len(w.resumeFrom)+len(w.streamers))
+	maps.Copy(points, w.resumeFrom)
+	for key := range w.streamers {
+		points[key] = now
+	}
+	return points
+}
+
 // startPodStreams starts log streams for all containers in a pod
 func (w *PodWatcher) startPodStreams(pod *corev1.Pod) {
 	// Start stream for each container
@@ -202,6 +217,7 @@ func (w *PodWatcher) startPodStreams(pod *corev1.Pod) {
 			w.ctx,
 			w.tailLines,
 			w.since,
+			w.resumeFrom[key],
 		)
 		w.streamers[key] = streamer
 		w.mu.Unlock()
@@ -243,6 +259,7 @@ func (w *PodWatcher) startPodStreams(pod *corev1.Pod) {
 			w.ctx,
 			w.tailLines,
 			w.since,
+			w.resumeFrom[key],
 		)
 		w.streamers[key] = streamer
 		w.mu.Unlock()

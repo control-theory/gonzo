@@ -1,26 +1,11 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
-import { fetchSentiment, fetchInsightsParams } from '../api/client'
-import type { SentimentData, InsightsParams } from '../api/types'
+import { fetchSeverityHeatmap, fetchInsightsParams } from '../api/client'
+import type { SeverityHeatmap, InsightsParams } from '../api/types'
 import { useWebSocket } from '../hooks/useWebSocket'
-
-// Sentiment color scale matching Dstl8 portal-ui
-const SENTIMENT_COLORS: { min: number; max: number; color: string; label: string }[] = [
-  { min: -1.0,  max: -0.75, color: '#b71c1c', label: 'Critical' },
-  { min: -0.75, max: -0.5,  color: '#d32f2f', label: 'Poor' },
-  { min: -0.5,  max: -0.25, color: '#ff6f00', label: 'Weak' },
-  { min: -0.25, max: 0.0,   color: '#eee472', label: 'Fair' },
-  { min: 0.0,   max: 0.38,  color: '#b3c49f', label: 'Neutral' },
-  { min: 0.38,  max: 1.01,  color: '#388e3c', label: 'Positive' },
-]
+import { HEATMAP_LEGEND, severityColor, worstSeverity } from '../lib/colors'
+import { HeatmapPanel } from '../components/panels/HeatmapPanel'
 
 const EMPTY_COLOR = 'var(--bg-tertiary)'
-
-function sentimentColor(value: number): string {
-  for (const band of SENTIMENT_COLORS) {
-    if (value >= band.min && value < band.max) return band.color
-  }
-  return SENTIMENT_COLORS[SENTIMENT_COLORS.length - 1].color
-}
 
 function formatTime(ts: number): string {
   const d = new Date(ts * 1000)
@@ -29,21 +14,14 @@ function formatTime(ts: number): string {
   return `${m}:${s}`
 }
 
-function sentimentLabel(value: number): string {
-  for (const band of SENTIMENT_COLORS) {
-    if (value >= band.min && value < band.max) return band.label
-  }
-  return 'Positive'
-}
-
 interface CellData {
-  sentiment: number
+  severity: string
   logCount: number
   timestamp: number
 }
 
 export function HeatmapPage() {
-  const [data, setData] = useState<SentimentData | null>(null)
+  const [data, setData] = useState<SeverityHeatmap | null>(null)
   const [groupBy, setGroupBy] = useState('pod')
   const [loading, setLoading] = useState(true)
   const [params, setParams] = useState<InsightsParams | null>(null)
@@ -79,7 +57,7 @@ export function HeatmapPage() {
   }, [params])
 
   const loadData = useCallback(() => {
-    fetchSentiment(groupBy)
+    fetchSeverityHeatmap(groupBy)
       .then(setData)
       .catch(() => {})
       .finally(() => {
@@ -120,8 +98,8 @@ export function HeatmapPage() {
     for (const b of data.buckets) {
       if (!g.has(b.group_value)) g.set(b.group_value, new Map())
       g.get(b.group_value)!.set(b.timestamp, {
-        sentiment: b.sentiment,
-        logCount: b.log_count,
+        severity: worstSeverity(b.counts),
+        logCount: Object.values(b.counts).reduce((a, n) => a + n, 0),
         timestamp: b.timestamp,
       })
     }
@@ -210,6 +188,14 @@ export function HeatmapPage() {
           </select>
         </div>
       </div>
+
+      <div style={{ marginBottom: 24 }}>
+        <HeatmapPanel refreshKey={wsUpdate} />
+      </div>
+
+      <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 12px' }}>
+        Worst severity by group, per second
+      </h2>
 
       {loading ? (
         <div style={{ padding: 60, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
@@ -313,7 +299,7 @@ export function HeatmapPage() {
                           height: CELL_SIZE,
                           marginRight: CELL_GAP,
                           borderRadius: 2,
-                          background: cell ? sentimentColor(cell.sentiment) : EMPTY_COLOR,
+                          background: cell ? severityColor(cell.severity) : EMPTY_COLOR,
                           cursor: cell ? 'pointer' : 'default',
                           flexShrink: 0,
                           transition: 'opacity 0.1s ease',
@@ -372,10 +358,10 @@ export function HeatmapPage() {
                     width: 8,
                     height: 8,
                     borderRadius: 2,
-                    background: sentimentColor(tooltip.cell.sentiment),
+                    background: severityColor(tooltip.cell.severity),
                     flexShrink: 0,
                   }} />
-                  <span>{sentimentLabel(tooltip.cell.sentiment)} ({tooltip.cell.sentiment.toFixed(2)})</span>
+                  <span>Worst: {tooltip.cell.severity}</span>
                 </div>
               </div>
             )}
@@ -391,23 +377,16 @@ export function HeatmapPage() {
             borderTop: '1px solid var(--border)',
             flexWrap: 'wrap',
           }}>
-            {SENTIMENT_COLORS.map((band) => (
-              <div key={band.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {HEATMAP_LEGEND.map((sev) => (
+              <div key={sev} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{
                   width: 12,
                   height: 12,
                   borderRadius: 2,
-                  background: band.color,
+                  background: severityColor(sev),
                   flexShrink: 0,
                 }} />
-                <div>
-                  <div style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-                    {band.label}
-                  </div>
-                  <div style={{ fontSize: 9, color: 'var(--text-muted)' }}>
-                    [{band.min.toFixed(2)}, {band.max === 1.01 ? '1.0' : band.max.toFixed(2)})
-                  </div>
-                </div>
+                <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-secondary)' }}>{sev}</span>
               </div>
             ))}
           </div>

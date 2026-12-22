@@ -12,6 +12,8 @@ import (
 
 // handleKeyPress processes keyboard input
 func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	m.k8sFilterError = ""
+
 	// HIGHEST PRIORITY: Filter input (must come before ANY other handlers)
 	if m.filterActive {
 		switch msg.String() {
@@ -351,6 +353,13 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.searchTerm = ""          // Clear search term
 				m.searchInput.Focus()
 			}
+			return m, nil
+		}
+
+	case "R":
+		// Reset every log filter: regex, search, severity and Kubernetes
+		if !m.showModal && !m.filterActive && !m.searchActive && !m.showSeverityFilterModal && !m.showK8sFilterModal && !m.showHelp && !m.showPatternsModal && !m.showStatsModal && !m.showCountsModal && !m.showColumnConfigModal && !m.showLogViewerModal && !m.showModelSelectionModal && !m.showWhatsNewModal {
+			m.resetAllFilters()
 			return m, nil
 		}
 
@@ -949,34 +958,7 @@ func (m *DashboardModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			// Apply filter and close modal
 			m.showK8sFilterModal = false
 			m.k8sFilterActive = true
-
-			// Update the actual K8s source to stream only from selected namespaces and pods
-			if m.k8sSource != nil {
-				// Build list of selected namespaces
-				var selectedNamespaces []string
-				for ns, selected := range m.k8sNamespaces {
-					if selected {
-						selectedNamespaces = append(selectedNamespaces, ns)
-					}
-				}
-
-				// If no namespaces selected, use empty string to mean "all"
-				if len(selectedNamespaces) == 0 {
-					selectedNamespaces = []string{""}
-				}
-
-				// Build list of selected pods (format: namespace/podname or just podname)
-				var selectedPods []string
-				for pod, selected := range m.k8sPods {
-					if selected {
-						selectedPods = append(selectedPods, pod)
-					}
-				}
-
-				// Update K8s source filter (both namespace and pod filtering at source)
-				// Best effort: a failed filter update is not surfaced in the TUI yet.
-				_ = m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods)
-			}
+			m.applyK8sSourceFilter()
 
 			// Refresh filtered view
 			m.updateFilteredView()
@@ -1542,6 +1524,72 @@ func (m *DashboardModel) moveSelection(delta int) {
 	}
 
 	m.selectedIndex[m.activeSection] = newIndex
+}
+
+// applyK8sSourceFilter streams only from the selected namespaces and pods
+func (m *DashboardModel) applyK8sSourceFilter() {
+	if m.k8sSource == nil {
+		return
+	}
+	var selectedNamespaces []string
+	for ns, selected := range m.k8sNamespaces {
+		if selected {
+			selectedNamespaces = append(selectedNamespaces, ns)
+		}
+	}
+	// If no namespaces selected, use empty string to mean "all"
+	if len(selectedNamespaces) == 0 {
+		selectedNamespaces = []string{""}
+	}
+	// Pods use the format namespace/podname or just podname
+	var selectedPods []string
+	for pod, selected := range m.k8sPods {
+		if selected {
+			selectedPods = append(selectedPods, pod)
+		}
+	}
+	if err := m.k8sSource.UpdateFilter(selectedNamespaces, "", selectedPods); err != nil {
+		m.k8sFilterError = "Kubernetes filter not applied: " + err.Error()
+	}
+}
+
+// resetAllFilters clears the regex filter and search, re-enables every
+// severity, and returns Kubernetes streaming to its startup scope.
+func (m *DashboardModel) resetAllFilters() {
+	m.filterActive = false
+	m.searchActive = false
+	m.filterInput.Blur()
+	m.searchInput.Blur()
+	m.filterInput.SetValue("")
+	m.searchInput.SetValue("")
+	m.filterRegex = nil
+	m.searchTerm = ""
+	if m.activeSection == SectionFilter {
+		m.activeSection = SectionWords
+	}
+
+	for sev := range m.severityFilter {
+		m.severityFilter[sev] = true
+	}
+	m.updateSeverityFilterActiveStatus()
+
+	if m.k8sFilterActive {
+		var err error
+		if m.k8sSource != nil {
+			err = m.k8sSource.ResetFilter()
+		}
+		if err != nil {
+			// The source still streams with the old filter, so keep showing it
+			m.k8sFilterError = "Kubernetes filter not reset: " + err.Error()
+		} else {
+			// Forget the selections: the filter modal reloads them when it opens
+			m.k8sNamespaces = nil
+			m.k8sPods = nil
+			m.k8sFilterActive = false
+		}
+	}
+
+	m.updateFilteredView()
 }
 
 // updateSeverityFilterActiveStatus updates whether severity filtering is active

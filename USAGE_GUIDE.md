@@ -332,7 +332,7 @@ Gonzo includes an embedded web dashboard that starts automatically alongside the
 Open `http://localhost:5718` in your browser to see:
 - **Workspaces** - Overview of active log streams with live sparklines
 - **Stream Details** - Severity distribution, top attributes, pattern analysis, and live log viewer
-- **Sentiment Heatmap** - Real-time heatmap grouped by pod, namespace, service, host, or deployment
+- **Severity Heatmap** - Real-time heatmap grouped by pod, namespace, service, host, or deployment
 - **Sources** - Browse log sources and their dimensions
 
 The dashboard updates in real-time via WebSocket — the same data that powers the TUI.

@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -270,7 +271,7 @@ func (e *Engine) QuerySeverityTimeSeries(_ context.Context, filters InsightsFilt
 	defer e.mu.RUnlock()
 
 	// If no meaningful filters, return the pre-aggregated series
-	if filters.Search == nil && filters.Severity == nil && filters.Start == nil && filters.End == nil {
+	if !hasEntryFilters(filters) {
 		result := make([]SeverityTimePoint, len(e.severityTimeSeries))
 		copy(result, e.severityTimeSeries)
 		return result
@@ -533,26 +534,24 @@ func (e *Engine) QuerySeverityData(_ context.Context, filters InsightsFilters) (
 	return result, nil
 }
 
-// QuerySentimentData returns sentiment distribution derived from severity.
-func (e *Engine) QuerySentimentData(_ context.Context, filters InsightsFilters) (*SentimentData, error) {
+// QuerySeverityHeatmap returns per-second severity counts for each group_by value.
+func (e *Engine) QuerySeverityHeatmap(_ context.Context, filters InsightsFilters) (*SeverityHeatmap, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	filtered := e.filterEntries(filters)
 	groupBy := filters.GroupBy
 	if groupBy == "" {
 		groupBy = "service"
 	}
 
-	// Group entries by time bucket (1-second) and group_by dimension
 	type bucketKey struct {
 		second   int64
 		groupVal string
 	}
-	buckets := make(map[bucketKey][]float64)
+	buckets := make(map[bucketKey]map[string]int)
 	groupValueSet := make(map[string]bool)
 
-	for _, entry := range filtered {
+	for _, entry := range e.filterEntries(filters) {
 		groupVal := e.getGroupValue(entry, groupBy)
 		groupValueSet[groupVal] = true
 
@@ -560,47 +559,33 @@ func (e *Engine) QuerySentimentData(_ context.Context, filters InsightsFilters) 
 		if e.useLogTime && !entry.OrigTimestamp.IsZero() {
 			ts = entry.OrigTimestamp
 		}
-		sec := ts.Unix()
-
-		key := bucketKey{second: sec, groupVal: groupVal}
-		sentiment := severityToSentiment(entry.Severity)
-		buckets[key] = append(buckets[key], sentiment)
+		key := bucketKey{second: ts.Unix(), groupVal: groupVal}
+		if buckets[key] == nil {
+			buckets[key] = make(map[string]int)
+		}
+		buckets[key][entry.Severity]++
 	}
 
-	// Build response
 	groupValues := make([]string, 0, len(groupValueSet))
 	for gv := range groupValueSet {
 		groupValues = append(groupValues, gv)
 	}
 	sort.Strings(groupValues)
 
-	sentimentBuckets := make([]SentimentBucket, 0, len(buckets))
-	for key, sentiments := range buckets {
-		avg := 0.0
-		for _, s := range sentiments {
-			avg += s
-		}
-		avg /= float64(len(sentiments))
-
-		sentimentBuckets = append(sentimentBuckets, SentimentBucket{
+	result := make([]SeverityBucket, 0, len(buckets))
+	for key, counts := range buckets {
+		result = append(result, SeverityBucket{
 			Timestamp:  key.second,
 			GroupValue: key.groupVal,
-			Sentiment:  avg,
-			LogCount:   len(sentiments),
+			Counts:     counts,
 		})
 	}
 
-	return &SentimentData{
-		GroupValues: groupValues,
-		Buckets:     sentimentBuckets,
-	}, nil
+	return &SeverityHeatmap{GroupValues: groupValues, Buckets: result}, nil
 }
 
 // QueryPatterns returns drain3 patterns grouped by the specified dimension.
 func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]PatternGroup, error) {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
 	groupBy := filters.GroupBy
 	if groupBy == "" {
 		groupBy = "service"
@@ -610,6 +595,22 @@ func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]Pa
 	if filters.Limit != nil && *filters.Limit > 0 {
 		limit = *filters.Limit
 	}
+
+	// Filtered views (a stream, a search, a time range) mine patterns from the
+	// matching entries; the pre-built instances only cover the whole buffer.
+	// Mining runs after the lock is released so it never stalls Ingest.
+	if hasEntryFilters(filters) {
+		e.mu.RLock()
+		entries := e.filterEntries(filters)
+		e.mu.RUnlock()
+		if len(entries) > maxMinedEntries {
+			entries = entries[len(entries)-maxMinedEntries:]
+		}
+		return patternsFromEntries(entries, groupBy == "severity", limit), nil
+	}
+
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 
 	// For severity grouping, use the pre-built drain3 instances
 	if groupBy == "severity" {
@@ -653,6 +654,70 @@ func (e *Engine) QueryPatterns(_ context.Context, filters InsightsFilters) ([]Pa
 		GroupValue: "all",
 		Patterns:   items,
 	}}, nil
+}
+
+// maxMinedEntries bounds the work of one filtered pattern query, which every
+// open dashboard repeats each second.
+// shortcut: counts cover only the newest matches, cache per filter if that is too few.
+const maxMinedEntries = 5000
+
+// patternsFromEntries runs Drain over the given entries, as one group or per severity.
+func patternsFromEntries(entries []tui.LogEntry, bySeverity bool, limit int) []PatternGroup {
+	managers := make(map[string]*tui.Drain3Manager)
+	for _, entry := range entries {
+		key := "all"
+		if bySeverity {
+			key = entry.Severity
+		}
+		if managers[key] == nil {
+			managers[key] = tui.NewDrain3Manager()
+		}
+		managers[key].AddLogMessage(entry.Message)
+	}
+
+	keys := make([]string, 0, len(managers))
+	for k := range managers {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	result := make([]PatternGroup, 0, len(keys))
+	for _, k := range keys {
+		patterns := managers[k].GetTopPatterns(limit)
+		if len(patterns) == 0 {
+			continue
+		}
+		items := make([]PatternItem, len(patterns))
+		for i, p := range patterns {
+			items[i] = PatternItem{Pattern: p.Template, Count: p.Count, Percentage: p.Percentage}
+		}
+		result = append(result, PatternGroup{GroupValue: k, Patterns: items})
+	}
+	if len(result) == 0 && !bySeverity {
+		result = append(result, PatternGroup{GroupValue: "all", Patterns: []PatternItem{}})
+	}
+	return result
+}
+
+// GetTopWords returns the most frequent words seen since startup.
+func (e *Engine) GetTopWords(limit int) []WordCount {
+	e.mu.RLock()
+	words := make([]WordCount, 0, len(e.lifetimeWordCounts))
+	for w, c := range e.lifetimeWordCounts {
+		words = append(words, WordCount{Word: w, Count: c})
+	}
+	e.mu.RUnlock()
+
+	sort.Slice(words, func(i, j int) bool {
+		if words[i].Count == words[j].Count {
+			return words[i].Word < words[j].Word
+		}
+		return words[i].Count > words[j].Count
+	})
+	if limit > 0 && len(words) > limit {
+		words = words[:limit]
+	}
+	return words
 }
 
 // QueryClasses returns log classification distribution.
@@ -736,102 +801,6 @@ func (e *Engine) QuerySummary(_ context.Context, filters InsightsFilters) (strin
 	return result, nil
 }
 
-// GetSentimentHeatmap returns an ASCII heatmap of sentiment over time.
-func (e *Engine) GetSentimentHeatmap(_ context.Context, filters InsightsFilters) (string, error) {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
-	filtered := e.filterEntries(filters)
-	groupBy := filters.GroupBy
-	if groupBy == "" {
-		groupBy = "service"
-	}
-
-	// Build minute-by-group sentiment map
-	type cellKey struct {
-		minute   time.Time
-		groupVal string
-	}
-	cells := make(map[cellKey][]float64)
-	groupValueSet := make(map[string]bool)
-	var minTime, maxTime time.Time
-
-	for _, entry := range filtered {
-		groupVal := e.getGroupValue(entry, groupBy)
-		groupValueSet[groupVal] = true
-
-		ts := entry.Timestamp
-		if e.useLogTime && !entry.OrigTimestamp.IsZero() {
-			ts = entry.OrigTimestamp
-		}
-		minute := ts.Truncate(time.Minute)
-
-		if minTime.IsZero() || minute.Before(minTime) {
-			minTime = minute
-		}
-		if maxTime.IsZero() || minute.After(maxTime) {
-			maxTime = minute
-		}
-
-		key := cellKey{minute: minute, groupVal: groupVal}
-		cells[key] = append(cells[key], severityToSentiment(entry.Severity))
-	}
-
-	if len(cells) == 0 {
-		return "No data available for heatmap.", nil
-	}
-
-	// Build ASCII heatmap
-	groupValues := make([]string, 0, len(groupValueSet))
-	for gv := range groupValueSet {
-		groupValues = append(groupValues, gv)
-	}
-	sort.Strings(groupValues)
-
-	// Generate time columns (every 5 minutes)
-	var sb strings.Builder
-	sb.WriteString("Sentiment Heatmap (+ positive, . neutral, - negative)\n\n")
-
-	// Determine label width
-	maxLabelLen := 0
-	for _, gv := range groupValues {
-		if len(gv) > maxLabelLen {
-			maxLabelLen = len(gv)
-		}
-	}
-	if maxLabelLen > 20 {
-		maxLabelLen = 20
-	}
-
-	for _, gv := range groupValues {
-		label := gv
-		if len(label) > maxLabelLen {
-			label = label[:maxLabelLen]
-		}
-		fmt.Fprintf(&sb, "%-*s │", maxLabelLen, label)
-
-		// Walk through time buckets
-		t := minTime
-		for !t.After(maxTime) {
-			key := cellKey{minute: t, groupVal: gv}
-			if sentiments, ok := cells[key]; ok {
-				avg := 0.0
-				for _, s := range sentiments {
-					avg += s
-				}
-				avg /= float64(len(sentiments))
-				sb.WriteByte(sentimentToChar(avg))
-			} else {
-				sb.WriteByte(' ')
-			}
-			t = t.Add(time.Minute)
-		}
-		sb.WriteByte('\n')
-	}
-
-	return sb.String(), nil
-}
-
 // GetAnomalies detects anomalies in the log data.
 func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (string, error) {
 	e.mu.RLock()
@@ -894,45 +863,6 @@ func (e *Engine) GetAnomalies(_ context.Context, filters InsightsFilters) (strin
 		if recentErrorRate > overallErrorRate*2 && recentErrors > 5 {
 			fmt.Fprintf(&sb, "## Error Spike Detected\n- Last 5 minutes: **%.1f%%** error rate (%d errors in %d logs)\n- Overall: **%.1f%%** error rate\n\n",
 				recentErrorRate, recentErrors, recentTotal, overallErrorRate)
-		}
-	}
-
-	// Check sentiment variance by service
-	type serviceStats struct {
-		sentiments []float64
-	}
-	serviceMap := make(map[string]*serviceStats)
-	for _, entry := range filtered {
-		svc := getServiceName(entry)
-		if svc == "" || svc == "unknown" {
-			continue
-		}
-		if serviceMap[svc] == nil {
-			serviceMap[svc] = &serviceStats{}
-		}
-		serviceMap[svc].sentiments = append(serviceMap[svc].sentiments, severityToSentiment(entry.Severity))
-	}
-
-	for svc, stats := range serviceMap {
-		if len(stats.sentiments) < 10 {
-			continue
-		}
-		mean := 0.0
-		for _, s := range stats.sentiments {
-			mean += s
-		}
-		mean /= float64(len(stats.sentiments))
-
-		variance := 0.0
-		for _, s := range stats.sentiments {
-			diff := s - mean
-			variance += diff * diff
-		}
-		variance /= float64(len(stats.sentiments))
-
-		if mean < -0.3 {
-			fmt.Fprintf(&sb, "## Negative Sentiment: %s\n- Mean sentiment: **%.2f** (%.0f logs)\n- Variance: %.2f\n\n",
-				svc, mean, float64(len(stats.sentiments)), variance)
 		}
 	}
 
@@ -1013,6 +943,12 @@ func (e *Engine) filterEntries(filters InsightsFilters) []tui.LogEntry {
 		severities = parseSeverityFilter(*filters.Severity)
 	}
 
+	// A regex search that does not compile falls back to a plain substring match
+	var searchRE *regexp.Regexp
+	if filters.Regex && filters.Search != nil && *filters.Search != "" {
+		searchRE, _ = regexp.Compile(*filters.Search)
+	}
+
 	for _, entry := range e.allLogEntries {
 		ts := entry.Timestamp
 		if e.useLogTime && !entry.OrigTimestamp.IsZero() {
@@ -1035,7 +971,11 @@ func (e *Engine) filterEntries(filters InsightsFilters) []tui.LogEntry {
 		}
 
 		// Search filter
-		if filters.Search != nil && *filters.Search != "" {
+		if searchRE != nil {
+			if !matchesRegex(searchRE, entry) {
+				continue
+			}
+		} else if filters.Search != nil && *filters.Search != "" {
 			search := strings.ToLower(*filters.Search)
 			if !strings.Contains(strings.ToLower(entry.Message), search) &&
 				!strings.Contains(strings.ToLower(entry.RawLine), search) {
@@ -1063,8 +1003,35 @@ func (e *Engine) filterEntries(filters InsightsFilters) []tui.LogEntry {
 	return result
 }
 
+// matchesRegex reports whether the message, raw line or any attribute value matches.
+func matchesRegex(re *regexp.Regexp, entry tui.LogEntry) bool {
+	if re.MatchString(entry.Message) || re.MatchString(entry.RawLine) {
+		return true
+	}
+	for _, v := range entry.Attributes {
+		if re.MatchString(v) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasEntryFilters reports whether any filter narrows the set of log entries.
+func hasEntryFilters(f InsightsFilters) bool {
+	nonEmpty := func(p *[]string) bool { return p != nil && len(*p) > 0 }
+	return (f.Search != nil && *f.Search != "") || (f.Severity != nil && *f.Severity != "") ||
+		f.Start != nil || f.End != nil ||
+		nonEmpty(f.Namespaces) || nonEmpty(f.Pods) || nonEmpty(f.Hosts) || nonEmpty(f.Services) ||
+		nonEmpty(f.Streams) || nonEmpty(f.Environments) || nonEmpty(f.Clusters) || nonEmpty(f.Deployments)
+}
+
 // matchesDimensionFilter checks if an entry matches the dimension filters.
 func (e *Engine) matchesDimensionFilter(entry tui.LogEntry, filters InsightsFilters) bool {
+	if filters.Streams != nil && len(*filters.Streams) > 0 {
+		if _, stream := streamOf(entry); !containsString(*filters.Streams, stream) {
+			return false
+		}
+	}
 	if filters.Namespaces != nil && len(*filters.Namespaces) > 0 {
 		ns := entry.Attributes["k8s.namespace"]
 		if !containsString(*filters.Namespaces, ns) {
@@ -1259,11 +1226,9 @@ func (e *Engine) updateServicesBySeverity(entry tui.LogEntry) {
 	}
 }
 
-// updateStreamTracking updates stream info for a log entry.
-func (e *Engine) updateStreamTracking(entry tui.LogEntry) {
-	// Determine source and stream from attributes
-	source := "stdin"
-	stream := "stdin"
+// streamOf derives the source and stream name of an entry from its attributes.
+func streamOf(entry tui.LogEntry) (source, stream string) {
+	source, stream = "stdin", "stdin"
 
 	if ns := entry.Attributes["k8s.namespace"]; ns != "" {
 		source = "k8s"
@@ -1280,6 +1245,12 @@ func (e *Engine) updateStreamTracking(entry tui.LogEntry) {
 		source = "file"
 		stream = filename
 	}
+	return source, stream
+}
+
+// updateStreamTracking updates stream info for a log entry.
+func (e *Engine) updateStreamTracking(entry tui.LogEntry) {
+	source, stream := streamOf(entry)
 
 	key := source + ":" + stream
 	if s, ok := e.streams[key]; ok {
@@ -1345,34 +1316,6 @@ func getServiceName(entry tui.LogEntry) string {
 		return "host:" + host
 	}
 	return "unknown"
-}
-
-func severityToSentiment(severity string) float64 {
-	switch strings.ToUpper(severity) {
-	case "FATAL", "CRITICAL":
-		return -1.0
-	case "ERROR":
-		return -0.6
-	case "WARN", "WARNING":
-		return 0.0
-	case "INFO":
-		return 0.5
-	case "DEBUG":
-		return 0.7
-	case "TRACE":
-		return 0.9
-	default:
-		return 0.0
-	}
-}
-
-func sentimentToChar(sentiment float64) byte {
-	if sentiment > 0.3 {
-		return '+'
-	} else if sentiment < -0.3 {
-		return '-'
-	}
-	return '.'
 }
 
 func containsString(slice []string, s string) bool {

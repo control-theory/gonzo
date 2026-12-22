@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"sync"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -13,6 +14,8 @@ import (
 // KubernetesLogSource is the main entry point for streaming kubernetes logs
 type KubernetesLogSource struct {
 	config   *Config
+	initial  Config // startup settings, restored by ResetFilter
+	filtered bool   // whether UpdateFilter changed the startup scope
 	watcher  *PodWatcher
 	lineChan chan string
 	ctx      context.Context
@@ -30,6 +33,7 @@ func NewKubernetesLogSource(config *Config) (*KubernetesLogSource, error) {
 
 	return &KubernetesLogSource{
 		config:   config,
+		initial:  *config,
 		lineChan: make(chan string, 1000),
 		ctx:      ctx,
 		cancel:   cancel,
@@ -118,17 +122,9 @@ func (s *KubernetesLogSource) GetActiveStreams() int {
 }
 
 // UpdateFilter updates the namespace, label selector, and pod name filter
-// This can be used to dynamically change what pods are being watched
+// This can be used to dynamically change what pods are being watched.
+// On error the current watcher keeps streaming with its old filter.
 func (s *KubernetesLogSource) UpdateFilter(namespaces []string, selector string, podNames []string) error {
-	// Stop current watcher
-	if s.watcher != nil {
-		s.watcher.Stop()
-	}
-
-	// Update config
-	s.config.Namespaces = namespaces
-	s.config.Selector = selector
-
 	// Build kubernetes clientset
 	clientset, err := s.config.BuildClientset()
 	if err != nil {
@@ -150,8 +146,8 @@ func (s *KubernetesLogSource) UpdateFilter(namespaces []string, selector string,
 	// Create new watcher with updated filter
 	watcher, err := NewPodWatcher(
 		clientset,
-		s.config.Namespaces,
-		s.config.Selector,
+		namespaces,
+		selector,
 		podNames,
 		s.lineChan,
 		tailLines,
@@ -161,7 +157,15 @@ func (s *KubernetesLogSource) UpdateFilter(namespaces []string, selector string,
 		return fmt.Errorf("failed to create pod watcher: %w", err)
 	}
 
+	// The new watcher is ready: replace the current one
+	if s.watcher != nil {
+		watcher.resumeFrom = s.watcher.resumePoints(time.Now())
+		s.watcher.Stop()
+	}
 	s.watcher = watcher
+	s.config.Namespaces = namespaces
+	s.config.Selector = selector
+	s.filtered = true
 
 	// Start watching pods
 	if err := watcher.Start(); err != nil {
@@ -170,6 +174,20 @@ func (s *KubernetesLogSource) UpdateFilter(namespaces []string, selector string,
 
 	log.Printf("Updated kubernetes filter - Namespaces: %v, Selector: %s, Pods: %d selected", namespaces, selector, len(podNames))
 
+	return nil
+}
+
+// ResetFilter returns to the namespaces and selector given at startup, with no
+// pod name filter, so pods created later are streamed too. It does nothing if
+// the source is still at its startup scope.
+func (s *KubernetesLogSource) ResetFilter() error {
+	if !s.filtered {
+		return nil
+	}
+	if err := s.UpdateFilter(s.initial.Namespaces, s.initial.Selector, nil); err != nil {
+		return err
+	}
+	s.filtered = false
 	return nil
 }
 
