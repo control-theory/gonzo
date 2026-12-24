@@ -72,6 +72,29 @@ func TestCompleteDateInIANAZone(t *testing.T) {
 	}
 }
 
+func TestParseNamedZoneAtNewYear(t *testing.T) {
+	local := time.Local
+	defer func() { time.Local = local }()
+
+	for _, tt := range []struct{ zone, value string }{
+		{"America/New_York", "Dec 31 23:59:00 EST"},
+		{"Europe/Berlin", "Jan  1 00:00:00 CET"},
+	} {
+		loc, err := time.LoadLocation(tt.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Local = loc
+		got, err := Parse("Jan _2 15:04:05 MST", tt.value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := got.Format("Jan _2 15:04:05 MST"); s != tt.value || got.Year() < 2000 {
+			t.Errorf("Parse(%q) = %v", tt.value, got)
+		}
+	}
+}
+
 func TestParseFromTextWithoutYear(t *testing.T) {
 	p := NewParser()
 

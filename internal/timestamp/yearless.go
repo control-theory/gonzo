@@ -11,7 +11,8 @@ import (
 // local time and given the date of its most recent occurrence.
 func Parse(layout, value string) (time.Time, error) {
 	t, err := time.Parse(layout, value)
-	if err != nil || t.Year() != 0 {
+	// A named zone on local mean time can move year 0 into year -1 or 1.
+	if err != nil || t.Year() > 1 || strings.Contains(layout, "2006") {
 		return t, err
 	}
 	return completeDate(layout, value, time.Now())
