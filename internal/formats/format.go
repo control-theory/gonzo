@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/control-theory/gonzo/internal/timestamp"
 )
 
 // BatchConfig defines how to handle batch/array processing
@@ -448,7 +450,7 @@ func (p *Parser) ParseTimestamp(value interface{}, format string) (time.Time, er
 		return time.Parse(time.RFC3339, valueStr)
 	default:
 		// Use custom format
-		return time.Parse(format, valueStr)
+		return timestamp.Parse(format, valueStr)
 	}
 
 }
@@ -468,7 +470,7 @@ func parseTimestampAuto(str string) (time.Time, error) {
 	}
 
 	for _, format := range formats {
-		if t, err := time.Parse(format, str); err == nil {
+		if t, err := timestamp.Parse(format, str); err == nil {
 			return t, nil
 		}
 	}
