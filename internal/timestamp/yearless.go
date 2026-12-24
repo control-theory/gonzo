@@ -27,11 +27,10 @@ func completeDate(layout, value string, now time.Time) (time.Time, error) {
 		return t, err
 	}
 
-	// Without a date in the layout, time.Parse reports January 1.
-	dated := t.YearDay() > 1
-	for _, token := range []string{"Jan", "01", "02", "_2"} {
-		dated = dated || strings.Contains(layout, token)
-	}
+	// The layout has a date if two Mondays format differently with it. This
+	// covers every month, day and day-of-year element, but not a weekday alone.
+	dated := time.Date(2001, time.January, 1, 0, 0, 0, 0, time.UTC).Format(layout) !=
+		time.Date(2001, time.February, 5, 0, 0, 0, 0, time.UTC).Format(layout)
 
 	if !dated {
 		// Today, unless that is ahead of the clock: then it was before midnight.

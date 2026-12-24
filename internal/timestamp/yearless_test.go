@@ -24,6 +24,8 @@ func TestCompleteDate(t *testing.T) {
 		{"more than a day ahead", "Jan 02 15:04:05", "Jan 03 09:00:00", now, at(2026, time.January, 3, 9, 0)},
 		{"leap day", "Jan _2 15:04:05", "Feb 29 12:00:00", now, at(2024, time.February, 29, 12, 0)},
 		{"numeric date", "01/02 15:04", "01/01 00:04", now, at(2027, time.January, 1, 0, 4)},
+		{"unpadded date", "1/2 15:04:05", "1/1 09:00:00", now, at(2027, time.January, 1, 9, 0)},
+		{"weekday only", "Mon 15:04:05", "Thu 00:04:00", now, at(2027, time.January, 1, 0, 4)},
 		{"time only", "15:04:05", "00:04:00", now, at(2027, time.January, 1, 0, 4)},
 		{"time only before midnight", "15:04:05", "23:59:00", now, at(2026, time.December, 31, 23, 59)},
 		{"time only just after midnight", "15:04:05", "00:01:00", at(2026, time.December, 31, 23, 59), at(2027, time.January, 1, 0, 1)},
