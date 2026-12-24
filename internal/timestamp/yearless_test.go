@@ -43,6 +43,35 @@ func TestCompleteDate(t *testing.T) {
 	}
 }
 
+func TestCompleteDateInIANAZone(t *testing.T) {
+	tests := []struct {
+		zone, layout, value, want string
+	}{
+		{"America/New_York", "Jan _2 15:04:05 MST", "Jul 14 10:15:00 EDT", "2026-07-14T14:15:00Z"},
+		{"America/New_York", "Jan _2 15:04:05 MST", "Dec 24 10:15:00 EST", "2025-12-24T15:15:00Z"},
+		{"America/New_York", "15:04:05 MST", "10:15:00 EDT", "2026-07-15T14:15:00Z"},
+		{"America/New_York", "002 15:04:05", "060 10:15:00", "2026-03-01T15:15:00Z"},
+		{"America/New_York", "002 15:04:05", "366 10:15:00", "2024-12-31T15:15:00Z"},
+		// Havana skips midnight on this day.
+		{"America/Havana", "Jan _2 15:04:05", "Mar  8 01:30:00", "2026-03-08T05:30:00Z"},
+		{"America/Havana", "Jan _2 15:04:05", "Mar  8 00:30:00", "2026-03-08T04:30:00Z"},
+	}
+
+	for _, tt := range tests {
+		loc, err := time.LoadLocation(tt.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := completeDate(tt.layout, tt.value, time.Date(2026, time.July, 15, 12, 0, 0, 0, loc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := got.UTC().Format(time.RFC3339); s != tt.want {
+			t.Errorf("%s: completeDate(%q) = %s, want %s", tt.zone, tt.value, s, tt.want)
+		}
+	}
+}
+
 func TestParseFromTextWithoutYear(t *testing.T) {
 	p := NewParser()
 
