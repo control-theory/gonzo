@@ -467,6 +467,7 @@ func parseTimestampAuto(str string) (time.Time, error) {
 		"2006/01/02 15:04:05",
 		"Jan 02 15:04:05",
 		"Jan _2 15:04:05",
+		"15:04:05",
 	}
 
 	for _, format := range formats {

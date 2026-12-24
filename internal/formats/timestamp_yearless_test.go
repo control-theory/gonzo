@@ -8,12 +8,14 @@ import (
 func TestParseTimestampWithoutYear(t *testing.T) {
 	p := &Parser{}
 
-	for _, format := range []string{"auto", "Jan _2 15:04:05", "15:04:05"} {
-		value := "Dec 24 10:15:00"
-		if format == "15:04:05" {
-			value = "10:15:00"
-		}
-		got, err := p.ParseTimestamp(value, format)
+	for _, tt := range []struct{ format, value string }{
+		{"auto", "Dec 24 10:15:00"},
+		{"auto", "10:15:00"},
+		{"Jan _2 15:04:05", "Dec 24 10:15:00"},
+		{"15:04:05", "10:15:00"},
+	} {
+		format := tt.format
+		got, err := p.ParseTimestamp(tt.value, format)
 		if err != nil {
 			t.Fatalf("%s: %v", format, err)
 		}
