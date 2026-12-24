@@ -34,8 +34,10 @@ func NewServer(eng *engine.Engine, staticFS fs.FS, version string, relFetcher *r
 	}
 }
 
-// Start starts the web server on the given port.
-func (s *Server) Start(ctx context.Context, port int) error {
+// handler returns the dashboard routes. Responses carry no CORS headers, so a
+// browser does not let other sites read them, and state-changing requests from
+// other sites are rejected.
+func (s *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 
 	// API endpoints
@@ -72,6 +74,11 @@ func (s *Server) Start(ctx context.Context, port int) error {
 		})
 	}
 
+	return http.NewCrossOriginProtection().Handler(mux)
+}
+
+// Start starts the web server on the given port.
+func (s *Server) Start(ctx context.Context, port int) error {
 	// Start WebSocket hub
 	go s.hub.Run(ctx)
 
@@ -81,7 +88,7 @@ func (s *Server) Start(ctx context.Context, port int) error {
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
 	s.httpServer = &http.Server{
 		Addr:         addr,
-		Handler:      corsMiddleware(mux),
+		Handler:      s.handler(),
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  120 * time.Second,
@@ -166,19 +173,6 @@ func spaHandler(staticFS fs.FS) http.Handler {
 		// SPA fallback — serve index.html
 		r.URL.Path = "/"
 		fileServer.ServeHTTP(w, r)
-	})
-}
-
-func corsMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		if r.Method == "OPTIONS" {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-		next.ServeHTTP(w, r)
 	})
 }
 

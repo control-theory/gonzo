@@ -83,9 +83,8 @@ func (h *Hub) Broadcast(msg []byte) {
 
 // handleWebSocket handles WebSocket upgrade and manages the connection.
 func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: true, // Allow any origin (localhost only)
-	})
+	// The default options reject browsers whose Origin is not this host
+	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		log.Printf("WebSocket accept error: %v", err)
 		return
