@@ -247,11 +247,39 @@ func (lc *LogConverter) extractSeverityNumber(data map[string]any) logspb.Severi
 
 	for _, field := range levelFields {
 		if value, exists := data[field]; exists {
+			if number, ok := value.(float64); ok && field == "level" {
+				if severity, ok := nodeLevelToNumber(number); ok {
+					return severity
+				}
+			}
 			return lc.severityToNumber(value)
 		}
 	}
 
 	return logspb.SeverityNumber_SEVERITY_NUMBER_UNSPECIFIED
+}
+
+// nodeLevelToNumber converts the numeric level that the Node.js loggers pino and
+// bunyan write (10 trace, 20 debug, 30 info, 40 warn, 50 error, 60 fatal). A custom
+// level counts as the standard one below it. Other values up to 24 are left alone,
+// since they can be OTLP severity numbers.
+func nodeLevelToNumber(level float64) (logspb.SeverityNumber, bool) {
+	switch {
+	case level >= 60:
+		return logspb.SeverityNumber_SEVERITY_NUMBER_FATAL, true
+	case level >= 50:
+		return logspb.SeverityNumber_SEVERITY_NUMBER_ERROR, true
+	case level >= 40:
+		return logspb.SeverityNumber_SEVERITY_NUMBER_WARN, true
+	case level >= 30:
+		return logspb.SeverityNumber_SEVERITY_NUMBER_INFO, true
+	case level == 20 || level > 24:
+		return logspb.SeverityNumber_SEVERITY_NUMBER_DEBUG, true
+	case level == 10:
+		return logspb.SeverityNumber_SEVERITY_NUMBER_TRACE, true
+	default:
+		return logspb.SeverityNumber_SEVERITY_NUMBER_UNSPECIFIED, false
+	}
 }
 
 // extractSeverityNumberFromText extracts severity number from text
