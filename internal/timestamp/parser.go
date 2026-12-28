@@ -119,7 +119,7 @@ func (p *Parser) ParseFromText(text string) ParseResult {
 		// Handle international comma decimal separator
 		normalizedTimestamp := p.normalizeDecimalSeparator(timestampStr, layout)
 
-		if t, err := time.Parse(layout, normalizedTimestamp); err == nil {
+		if t, err := Parse(layout, normalizedTimestamp); err == nil {
 			// Remove the timestamp from the original text
 			remaining := strings.Replace(text, timestampStr, "", 1)
 			remaining = strings.TrimSpace(remaining)
@@ -146,7 +146,7 @@ func (p *Parser) ParseTimestamp(value any) (time.Time, bool) {
 		// Try parsing with layouts
 		for _, layout := range p.layouts {
 			normalizedValue := p.normalizeDecimalSeparator(v, layout)
-			if t, err := time.Parse(layout, normalizedValue); err == nil {
+			if t, err := Parse(layout, normalizedValue); err == nil {
 				return t, true
 			}
 		}
