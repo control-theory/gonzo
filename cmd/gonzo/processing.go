@@ -235,6 +235,11 @@ func (m *simpleTuiModel) tryAccumulateJSON(line string) bool {
 		return false
 	}
 
+	if m.startsNextEntry(line) {
+		m.flushUnclosedJSON()
+		return m.tryAccumulateJSON(line)
+	}
+
 	// We're already accumulating JSON, add this line
 	m.jsonBuffer.WriteString(line)
 	m.jsonBuffer.WriteString("\n")
@@ -251,6 +256,31 @@ func (m *simpleTuiModel) tryAccumulateJSON(line string) bool {
 	}
 
 	return true // Line was accumulated, waiting for more
+}
+
+// startsNextEntry reports whether line comes after the object being accumulated, whose
+// brackets then never close (a line cut short, or text such as "{app} starting [1").
+// A line inside an object is indented deeper than its first line, or starts with a
+// bracket or separator that continues it, or follows one that does.
+func (m *simpleTuiModel) startsNextEntry(line string) bool {
+	soFar := m.jsonBuffer.String()
+	text := strings.TrimLeft(line, " \t")
+	firstText := strings.TrimLeft(soFar, " \t")
+	if text == "" || len(line)-len(text) > len(soFar)-len(firstText) || strings.IndexByte("}],:", text[0]) >= 0 {
+		return false
+	}
+	soFar = strings.TrimSpace(soFar)
+	return strings.IndexByte("{[,:", soFar[len(soFar)-1]) < 0
+}
+
+// flushUnclosedJSON shows the first accumulated line as it is, and processes the lines after it again
+func (m *simpleTuiModel) flushUnclosedJSON() {
+	lines := strings.Split(strings.TrimSuffix(m.jsonBuffer.String(), "\n"), "\n")
+	m.resetJSONAccumulation()
+	m.processCompleteJSON(lines[0])
+	for _, line := range lines[1:] {
+		m.processLogLine(line)
+	}
 }
 
 // countJSONDepth counts the net change in JSON nesting depth for a line
