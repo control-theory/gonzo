@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,75 @@ func TestFollowTruncatedFileWithUnfinishedLine(t *testing.T) {
 	t.Cleanup(func() { _ = reader.fileStates[path].file.Close() })
 	write("more\n")
 	wantLines(t, reader, "new", "more")
+}
+
+// Log rotation replaces the file: the follower reads the old one to its end and
+// carries on with the new one.
+func TestFollowRotatedFile(t *testing.T) {
+	for name, rotate := range map[string]func(path string) error{
+		"renamed": func(path string) error { return os.Rename(path, path+".1") },
+		"removed": os.Remove,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "test.log")
+			write := func(text string) {
+				t.Helper()
+				file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, writeErr := file.WriteString(text)
+				if err := errors.Join(writeErr, file.Close()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write("initial\n")
+			reader, err := New([]string{path}, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := reader.Start()
+			t.Cleanup(func() {
+				reader.Stop()
+				reader.Wait()
+			})
+			want := func(want string) {
+				t.Helper()
+				select {
+				case got := <-lines:
+					if got != want {
+						t.Fatalf("line = %q, want %q", got, want)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatalf("no line, want %q", want)
+				}
+			}
+			want("initial")
+			waitFor(t, "the file watcher", func() bool {
+				reader.mu.Lock()
+				defer reader.mu.Unlock()
+				watcher := reader.watchers[path]
+				return watcher != nil && len(watcher.WatchList()) == 1
+			})
+
+			// Twice, since the watch on the second file is set up differently
+			for _, n := range []string{"1", "2"} {
+				write("last line " + n + "\n")
+				if err := rotate(path); err != nil {
+					if runtime.GOOS == "windows" {
+						t.Skipf("cannot rotate an open file: %v", err)
+					}
+					t.Fatal(err)
+				}
+				write("new file " + n + "\n")
+				want("last line " + n)
+				want("new file " + n)
+				write("more " + n + "\n")
+				want("more " + n)
+			}
+		})
+	}
 }
 
 // Helpers
