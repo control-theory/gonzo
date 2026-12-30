@@ -15,6 +15,9 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
+// rotationCheckInterval is how often follow mode looks for a new file at the followed path
+const rotationCheckInterval = time.Second
+
 // FileReader manages reading from multiple files with optional follow mode
 type FileReader struct {
 	filePaths  []string
@@ -246,6 +249,8 @@ func (fr *FileReader) setupFileWatcher(filePath string, followWorkers *sync.Wait
 
 // watchFile watches a single file for changes
 func (fr *FileReader) watchFile(filePath string, watcher *fsnotify.Watcher) {
+	rotationCheck := time.NewTicker(rotationCheckInterval)
+	defer rotationCheck.Stop()
 
 	for {
 		select {
@@ -266,6 +271,9 @@ func (fr *FileReader) watchFile(filePath string, watcher *fsnotify.Watcher) {
 				return
 			}
 			log.Printf("Watcher error for %s: %v", filePath, err)
+
+		case <-rotationCheck.C:
+			fr.followRotation(filePath, watcher)
 		}
 	}
 }
@@ -281,7 +289,7 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 	}
 
 	// Check if file was truncated (common with log rotation)
-	info, err := os.Stat(filePath)
+	info, err := state.file.Stat()
 	if err != nil {
 		return
 	}
@@ -292,7 +300,6 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 	if info.Size() < state.size {
 		// File was truncated, reopen from beginning
 		fr.reopenFile(filePath)
-		return
 	}
 
 	// Create a fresh scanner each time — bufio.Scanner caches EOF internally
@@ -361,6 +368,35 @@ func (fr *FileReader) handleFileWrite(filePath string) {
 	fr.mu.Unlock()
 }
 
+// followRotation switches to the new file when the followed one was renamed or removed
+// and its path now leads to another file. The watcher does not report this: it watches
+// the old file, wherever that is.
+func (fr *FileReader) followRotation(filePath string, watcher *fsnotify.Watcher) {
+	fr.mu.Lock()
+	state, exists := fr.fileStates[filePath]
+	fr.mu.Unlock()
+	if !exists {
+		return
+	}
+
+	current, err := os.Stat(filePath)
+	if err != nil {
+		return // the new file is not there yet
+	}
+	followed, err := state.file.Stat()
+	if err != nil || os.SameFile(current, followed) {
+		return
+	}
+
+	fr.handleFileWrite(filePath) // the last lines of the old file
+	_ = watcher.Remove(filePath) // fails if the watch ended with the old file
+	fr.reopenFile(filePath)
+	if err := watcher.Add(filePath); err != nil {
+		log.Printf("Error watching %s after rotation: %v", filePath, err)
+	}
+	fr.handleFileWrite(filePath)
+}
+
 // reopenFile reopens a file that may have been rotated
 func (fr *FileReader) reopenFile(filePath string) {
 	fr.mu.Lock()
@@ -371,16 +407,16 @@ func (fr *FileReader) reopenFile(filePath string) {
 		return
 	}
 
-	// Close old file
-	if state.file != nil {
-		_ = state.file.Close()
-	}
-
 	// Open new file
 	file, err := os.Open(filePath)
 	if err != nil {
 		log.Printf("Error reopening file %s: %v", filePath, err)
 		return
+	}
+
+	// Close old file
+	if state.file != nil {
+		_ = state.file.Close()
 	}
 
 	// Update state
