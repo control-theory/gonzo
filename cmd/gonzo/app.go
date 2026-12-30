@@ -695,6 +695,9 @@ func (m *simpleTuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case finishedMsg:
 		m.finished = true
+		for m.inJsonObject {
+			m.flushUnclosedJSON()
+		}
 		// Send final snapshot
 		snapshot := m.freqMemory.GetSnapshot()
 		updateMsg := tui.UpdateMsg{
