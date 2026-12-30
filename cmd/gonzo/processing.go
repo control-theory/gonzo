@@ -70,56 +70,6 @@ func (m *simpleTuiModel) processLogLine(line string) {
 				logEntry = extractLogEntryFromOTLPRecord(record)
 			}
 		}
-	} else if format == otlplog.FormatCustom {
-
-		// Handle custom format - check if it's a batch format that needs expansion
-		if m.logConverter != nil && m.customParser != nil {
-			// Check if this is a batch format using the format configuration
-			if expandedLines, err := m.customParser.ExpandBatch(line); err == nil && len(expandedLines) > 1 {
-				// This is a batch format - process each expanded entry
-				for _, expandedLine := range expandedLines {
-					// Process each expanded entry
-					otlpRecord, err := m.logConverter.ConvertToOTLP(expandedLine, format)
-					if err != nil {
-						continue // Skip entries that fail to parse
-					}
-					result = m.otlpAnalyzer.AnalyzeOTLPRecord(otlpRecord)
-					attributes = m.otlpAnalyzer.ExtractAttributesFromOTLPRecord(otlpRecord)
-					logEntry = extractLogEntryFromOTLPRecord(otlpRecord)
-
-					// Note: logEntry already contains all attributes from OTLP record extraction
-					// Process each entry individually
-					m.processSingleLogEntry(result, attributes, logEntry)
-				}
-				return // All entries processed, exit early
-			} else {
-				// Regular custom format processing (single entry or batch expansion failed)
-				otlpRecord, err := m.logConverter.ConvertToOTLP(line, format)
-				if err != nil {
-					result = m.textAnalyzer.AnalyzeLine(line)
-					attributes = make(map[string]string)
-					logEntry = createFallbackLogEntry(line)
-				} else {
-					result = m.otlpAnalyzer.AnalyzeOTLPRecord(otlpRecord)
-					attributes = m.otlpAnalyzer.ExtractAttributesFromOTLPRecord(otlpRecord)
-					logEntry = extractLogEntryFromOTLPRecord(otlpRecord)
-					// Note: logEntry already contains all attributes from OTLP record extraction
-				}
-			}
-		} else {
-			// No custom parser available - fallback to regular processing
-			otlpRecord, err := m.logConverter.ConvertToOTLP(line, format)
-			if err != nil {
-				result = m.textAnalyzer.AnalyzeLine(line)
-				attributes = make(map[string]string)
-				logEntry = createFallbackLogEntry(line)
-			} else {
-				result = m.otlpAnalyzer.AnalyzeOTLPRecord(otlpRecord)
-				attributes = m.otlpAnalyzer.ExtractAttributesFromOTLPRecord(otlpRecord)
-				logEntry = extractLogEntryFromOTLPRecord(otlpRecord)
-				// Note: logEntry already contains all attributes from OTLP record extraction
-			}
-		}
 	} else {
 		// Convert other non-OTLP formats to OTLP
 		otlpRecord, err := m.logConverter.ConvertToOTLP(line, format)
@@ -295,6 +245,16 @@ func (m *simpleTuiModel) resetJSONAccumulation() {
 
 // processCompleteJSON processes a complete JSON object (single or multi-line)
 func (m *simpleTuiModel) processCompleteJSON(jsonStr string) {
+	// A custom batch format holds several entries in one object
+	if m.customParser != nil {
+		if entries, err := m.customParser.ExpandBatch(jsonStr); err == nil && len(entries) > 1 {
+			for _, entry := range entries {
+				m.processCompleteJSON(entry)
+			}
+			return
+		}
+	}
+
 	// Count this as a log entry
 	m.logCount++
 
