@@ -205,7 +205,7 @@ docker logs -f my-container 2>&1 | gonzo
 
 # With AI analysis (requires API key)
 export OPENAI_API_KEY=sk-your-key-here
-gonzo -f application.log --ai-model="gpt-4"
+gonzo -f application.log --ai-model="gpt-6-luna"
 
 # Press `d` once Gonzo is running to launch the Dstl8.Lite GUI in your browser
 ```
@@ -320,11 +320,11 @@ gonzo -f logs.json
 
 # Or specify a particular model - file input
 export OPENAI_API_KEY=sk-your-key-here
-gonzo -f logs.json --ai-model="gpt-4"
+gonzo -f logs.json --ai-model="gpt-6-luna"
 
 # Follow logs with AI analysis
 export OPENAI_API_KEY=sk-your-key-here
-gonzo -f "/var/log/app.log" --follow --ai-model="gpt-4"
+gonzo -f "/var/log/app.log" --follow --ai-model="gpt-6-luna"
 
 # Using local LM Studio (auto-selects first available)
 export OPENAI_API_KEY="local-key"
@@ -344,7 +344,7 @@ gonzo --ai-provider=claude-code --ai-model=haiku -f /var/log/app.log --follow
 
 # Traditional stdin approach still works
 export OPENAI_API_KEY=sk-your-key-here
-cat logs.json | gonzo --ai-model="gpt-4"
+cat logs.json | gonzo --ai-model="gpt-6-luna"
 ```
 
 ### Web Dashboard (Dstl8 Lite)
@@ -571,7 +571,7 @@ test-mode: false
 
 # AI configuration
 ai-provider: "openai"  # Options: "openai" (default), "claude-code"
-ai-model: "gpt-4"
+ai-model: "gpt-6-luna"
 
 # Web dashboard (Dstl8 Lite)
 web-port: 5718       # Port for the web dashboard
@@ -594,7 +594,7 @@ export OPENAI_API_KEY="sk-your-actual-key-here"
 cat logs.json | gonzo
 
 # Or specify a particular model
-cat logs.json | gonzo --ai-model="gpt-4"
+cat logs.json | gonzo --ai-model="gpt-6-luna"
 ```
 
 #### Claude Code (Anthropic Claude)
@@ -705,7 +705,7 @@ When you don't specify the `--ai-model` flag, Gonzo automatically selects the be
 
 **Selection Priority:**
 
-1. **OpenAI**: Prefers `gpt-4` → `gpt-3.5-turbo` → first available
+1. **OpenAI**: Prefers `gpt-6-luna` → first available
 2. **Claude Code**: Defaults to `sonnet` (haiku and opus also available)
 3. **Ollama**: Prefers `gpt-oss:20b` → `llama3` → `mistral` → `codellama` → first available
 4. **LM Studio**: Uses first available model from the server

@@ -133,7 +133,7 @@ curl -s http://localhost:1234/v1/models 2>/dev/null    # LM Studio
 
 ```yaml
 ai-provider: "claude-code"   # or "openai"
-ai-model: "gpt-4"            # omit to auto-select best available
+ai-model: "gpt-6-luna"       # omit to auto-select best available
 ```
 
 Model can also be set via `--ai-model` flag. Press `m` at runtime to switch

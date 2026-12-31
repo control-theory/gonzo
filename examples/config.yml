@@ -33,7 +33,7 @@ stop-words:
   - "warning"
 
 # AI configuration
-ai-model: "gpt-4"
+ai-model: "gpt-6-luna"
 
 # Enable test mode for non-TTY environments
 # Useful for CI/CD pipelines or automated testing

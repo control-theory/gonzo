@@ -102,7 +102,7 @@ Supports OTLP (OpenTelemetry) format natively, with automatic detection of JSON,
   
   # With AI analysis (auto-selects best model)
   export OPENAI_API_KEY=sk-your-key-here
-  gonzo -f application.log --ai-model="gpt-4"
+  gonzo -f application.log --ai-model="gpt-6-luna"
   
   # With local AI server (auto-selects available model)
   export OPENAI_API_BASE="http://127.0.0.1:1234/v1"
