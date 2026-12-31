@@ -97,7 +97,7 @@ POLL_INTERVAL=10 ./scripts/supabase-log-poller.sh | gonzo
 
 ```bash
 export OPENAI_API_KEY="sk-your-key"
-./scripts/supabase-log-poller.sh 2>/dev/null | gonzo --ai-model="gpt-4"
+./scripts/supabase-log-poller.sh 2>/dev/null | gonzo --ai-model="gpt-6-luna"
 ```
 
 Or with a local model via Ollama:

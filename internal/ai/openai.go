@@ -586,8 +586,7 @@ func (c *OpenAIClient) selectBestDefaultModel(availableModels []string) string {
 
 	// Preferred models in order of preference
 	preferredModels := []string{
-		"gpt-4", "gpt-4-turbo", "gpt-4o", "gpt-4o-mini", // OpenAI GPT-4 variants
-		"gpt-3.5-turbo", "gpt-3.5-turbo-16k", // OpenAI GPT-3.5 variants
+		"gpt-6-luna",                           // OpenAI
 		"gpt-oss:20b", "gpt-oss:7b", "gpt-oss", // OSS GPT models (common in Ollama)
 		"llama3", "llama3.1", "llama3:8b", "llama3:70b", // Ollama Llama variants
 		"mistral", "mistral:7b", "mistral:latest", // Ollama Mistral variants

@@ -128,11 +128,10 @@ reverse-scroll-wheel: false
 # - Supports OpenAI, LM Studio, Ollama, or any OpenAI-compatible API
 # Examples:
 #   ""              # Auto-select (recommended)
-#   "gpt-4"         # OpenAI GPT-4
-#   "gpt-3.5-turbo" # OpenAI GPT-3.5
+#   "gpt-6-luna"    # OpenAI
 #   "llama3"        # Ollama
 #   "mistral"       # Ollama Mistral
-ai-model: "gpt-4"
+ai-model: "gpt-6-luna"
 
 # ==========================================
 # Advanced Configuration
@@ -175,7 +174,7 @@ test-mode: false
 #   since: 3600  # Last hour only
 #   context: production-cluster
 # log-buffer: 5000
-# ai-model: "gpt-4"
+# ai-model: "gpt-6-luna"
 
 # Example 2: Multi-Environment Development
 # k8s:
@@ -237,7 +236,7 @@ test-mode: false
 #     --k8s-since=3600 \
 #     --k8s-context=prod-cluster \
 #     --log-buffer=5000 \
-#     --ai-model="gpt-4"
+#     --ai-model="gpt-6-luna"
 
 # ==========================================
 # Environment Variables
