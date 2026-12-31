@@ -152,7 +152,7 @@ func (m *DashboardModel) formatLogDetails(entry LogEntry, maxWidth int) string {
 	details.WriteString(labelStyle.Render("Severity:") + " " +
 		severityStyle.Render(entry.Severity) + "\n")
 	details.WriteString(labelStyle.Render("Message:") + "\n" +
-		valueStyle.Render(entry.Message) + "\n")
+		m.renderDetailMessage(entry.Message, maxWidth-2) + "\n")
 
 	// Attributes table
 	if len(entry.Attributes) > 0 {
@@ -173,6 +173,29 @@ func (m *DashboardModel) formatLogDetails(entry LogEntry, maxWidth int) string {
 	// Chat history is now handled separately in the chat pane
 
 	return details.String()
+}
+
+// renderDetailMessage wraps a log message to the details pane and highlights
+// the active search term. Wrapping the raw text first keeps a match that
+// crosses a line boundary intact, and keeps ANSI codes out of the wrap.
+func (m *DashboardModel) renderDetailMessage(message string, width int) string {
+	if width < 1 {
+		width = 1
+	}
+	lines := strings.Split(message, "\n")
+	var wrapped []string
+	for _, line := range lines {
+		wrapped = append(wrapped, wrapText(line, width)...)
+	}
+	valueStyle := lipgloss.NewStyle().Foreground(ColorWhite)
+	if m.searchTerm == "" {
+		return valueStyle.Render(strings.Join(wrapped, "\n"))
+	}
+	var highlighted []string
+	for _, line := range wrapped {
+		highlighted = append(highlighted, m.highlightTextWithBaseStyle(line, m.searchTerm, valueStyle))
+	}
+	return strings.Join(highlighted, "\n")
 }
 
 // wrapText wraps text to fit within the specified width
