@@ -110,8 +110,7 @@ func (m *DashboardModel) renderSplitModal() string {
 			contentAreaWidth = 10
 		}
 		infoContent := m.formatLogDetails(*m.currentLogEntry, contentAreaWidth)
-		wrappedInfoContent := m.wrapTextToWidth(infoContent, contentAreaWidth)
-		m.infoViewport.SetContent(wrappedInfoContent)
+		m.infoViewport.SetContent(infoContent)
 	}
 
 	// Build the content area
