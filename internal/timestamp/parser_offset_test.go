@@ -13,6 +13,11 @@ func TestParseFromTextNumericOffsets(t *testing.T) {
 		line string
 		want time.Time
 	}{
+		{"2025-12-10T16:03:20.1Z INFO started", want.Add(100 * time.Millisecond)},
+		{"2025-12-10T21:33:20.25+05:30 INFO started", want.Add(250 * time.Millisecond)},
+		{"2025-12-10 08:03:20,25-0800 INFO started", want.Add(250 * time.Millisecond)},
+		{"[2025-12-10 16:03:20.1] INFO started", want.Add(100 * time.Millisecond)},
+		{"[2025-12-10 16:03:20.123456789] INFO started", want.Add(123456789 * time.Nanosecond)},
 		{"2025-12-10T21:33:20+0530 INFO started", want},
 		{"2025-12-10T21:33:20.250+0530 INFO started", want.Add(250 * time.Millisecond)},
 		{"2025-12-10T08:03:20-0800 INFO started", want},
