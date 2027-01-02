@@ -12,7 +12,7 @@ var (
 	// timestampRegex matches various timestamp formats
 	// Supports ISO 8601, RFC formats, syslog, and common log formats
 	// Including support for comma decimal separators (international format)
-	timestampRegex = regexp.MustCompile(`(\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[,.]\d{3,9})?(?:Z|[+-]\d{2}:?\d{2})?|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}(?:[,.]\d{3,6})?|\[\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:[,.]\d{3,6})?\]|\d{2}:\d{2}:\d{2}(?:[,.]\d{3,6})?)`)
+	timestampRegex = regexp.MustCompile(`(\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[,.]\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}(?:[,.]\d{3,6})?|\[\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:[,.]\d{1,9})?\]|\d{2}:\d{2}:\d{2}(?:[,.]\d{3,6})?)`)
 
 	// commaRegex for comma to dot conversion in fractional seconds
 	commaRegex = regexp.MustCompile(`,(\d+)`)
