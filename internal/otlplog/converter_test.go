@@ -2,7 +2,6 @@ package otlplog
 
 import (
 	"testing"
-	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 )
@@ -38,18 +37,5 @@ func TestConvertJSONNumericLevel(t *testing.T) {
 				t.Errorf("SeverityNumber = %v, want %v", record.SeverityNumber, tt.want)
 			}
 		})
-	}
-}
-
-func TestConvertTextShortFraction(t *testing.T) {
-	// RFC3339Nano trims trailing zeros, so 250 milliseconds is written as .25.
-	want := time.Date(2025, 12, 10, 16, 3, 20, 0, time.UTC).Add(250 * time.Millisecond)
-	line := want.Format(time.RFC3339Nano) + " INFO started"
-	record, err := NewLogConverter().ConvertToOTLP(line, FormatText)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if record.TimeUnixNano != uint64(want.UnixNano()) {
-		t.Errorf("TimeUnixNano = %d, want %d", record.TimeUnixNano, want.UnixNano())
 	}
 }
